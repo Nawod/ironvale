@@ -1,4 +1,5 @@
-import {unitStats,airborne,populationCost} from '../sim/factions';
+import {specialty,forgedWeapon} from '../sim/arsenal';
+import {TRIBES,isTribe,unitStats,airborne,populationCost} from '../sim/factions';
 import {attackRange} from '../sim/combat-tactics';
 import type {Entity,Snapshot,UnitType} from '../sim/types';
 
@@ -6,5 +7,5 @@ const roles:Partial<Record<UnitType,string>>={spearman:'Mounted units are the pr
 export function UnitTactics({unit,snapshot:s}:{unit:Entity;snapshot:Snapshot}){
  if(unit.kind!=='unit')return null;const def=unitStats(unit.type as UnitType,s.players[unit.owner]);if(!def)return null;
  const range=attackRange(s,unit),owner=s.players[unit.owner],damage=def.damage+(owner?.weapons??0)*3,armor=def.armor+(owner?.armor??0)*2;
- return <aside className="unit-tactics" aria-label="Unit tactics"><p><strong>{damage} attack</strong><span>{armor} armor</span><span>{range.base} range</span><span>{populationCost(unit.type as UnitType)} population{airborne(unit)?' · Airborne':''}</span></p><small>{roles[unit.type as UnitType]}{range.bonus>0&&<> Range up to {Number(range.max.toFixed(1))} downhill; mountains can block fire.</>}</small></aside>;
+ return <aside className="unit-tactics" aria-label="Unit tactics"><p><strong>{damage} attack</strong><span>{armor} armor</span><span>{range.base} range</span><span>{populationCost(unit.type as UnitType)} population{airborne(unit)?' · Airborne':''}</span></p><small>{isTribe(owner?.faction)&&TRIBES[owner.faction].weapon===unit.type?TRIBES[owner.faction].specialties[0]+'. ':''}{specialty(unit.type)?.power??roles[unit.type as UnitType]} {isTribe(owner?.faction)&&TRIBES[owner.faction].weapon===unit.type&&forgedWeapon(owner)?.effect}{range.bonus>0&&<> Range up to {Number(range.max.toFixed(1))} downhill; mountains can block fire.</>}</small></aside>;
 }

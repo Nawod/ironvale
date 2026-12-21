@@ -1,18 +1,18 @@
-import {canAttack,flightHeight} from './factions';
+import {unitStats,canAttack,flightHeight} from './factions';
 import type {Entity,GameState,Position} from './types';
 import {distance} from './types';
 import {BUILDINGS,UNITS} from './definitions';
 import {buildingSize} from './navigation';
 import {TERRAIN,terrainHeight} from './terrain';
 
-type TerrainView=Pick<GameState,'size'|'terrain'|'elevation'>;
+type TerrainView=Pick<GameState,'size'|'terrain'|'elevation'> & Partial<Pick<GameState,'players'>>;
 export interface AttackRange {base:number;bonus:number;max:number;heightAdvantage:number}
 const center=(e:Entity):Position=>{const n=buildingSize(e)/2;return{x:e.x+n,y:e.y+n};};
 function baseRange(e:Entity):number{return e.kind==='unit'?UNITS[e.type as keyof typeof UNITS].range:e.kind==='building'?BUILDINGS[e.type as keyof typeof BUILDINGS].range??0:0;}
 /** Target-dependent downhill reach; omitting the target exposes the upper bound
  * for acquisition and UI. Ground combat without elevation retains legacy range. */
 export function attackRange(s:TerrainView,a:Entity,b?:Entity):AttackRange{
- const base=baseRange(a),from=center(a),to=b?center(b):undefined;
+ const base=a.kind==='unit'?unitStats(a.type as keyof typeof UNITS,s.players?.[a.owner]).range:baseRange(a),from=center(a),to=b?center(b):undefined;
  const elevated=!!s.elevation||flightHeight(a)>0||!!b&&flightHeight(b)>0;
  const heightAdvantage=to&&b&&elevated?Math.max(0,terrainHeight(s,from.x,from.y)+flightHeight(a)-terrainHeight(s,to.x,to.y)-flightHeight(b)):0;
  const bonus=base>2&&elevated?base*(to?Math.min(.2,heightAdvantage*.05):.2):0;

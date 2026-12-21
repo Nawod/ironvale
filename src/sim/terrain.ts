@@ -13,6 +13,13 @@ export function terrainHeight(s:{size:number;elevation?:number[]},x:number,y:num
  return u+v<=1?a+(b-a)*u+(c-a)*v:d+(c-d)*(1-u)+(b-d)*(1-v);
 }
 
+// Only walls occupy one tile. They may close off the outermost row
+// without widening the navigable area or the setback of larger buildings.
+export function footprintInMap(size:number,x:number,y:number,n:number):boolean{
+ if(!Number.isInteger(x)||!Number.isInteger(y)||!Number.isInteger(n)||n<1)return false;
+ return n===1?x>=0&&y>=0&&x<size&&y<size:x>=1&&y>=1&&x+n<size-1&&y+n<size-1;
+}
+
 /** Footprints include every tile they touch; permanent crossings stay clear. */
 export function canBuildOnTerrain(terrain:number[],size:number,x:number,y:number,n:number,elevation?:number[]):boolean{
  if(!Number.isFinite(x)||!Number.isFinite(y)||!Number.isInteger(n)||n<1||x<0||y<0||x+n>size||y+n>size)return false;

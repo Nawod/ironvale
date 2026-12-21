@@ -1,0 +1,65 @@
+.app{--shell-wood:linear-gradient(115deg,#153235,#08191c);--shell-slate:#0a2023;--shell-brass:#e8bf7e;--shell-edge:#96794f}
+.app.menu-screen{background:#051315 url('/art/warden.png') 65% 35%/cover no-repeat}
+.seal-overline,.seal-label{display:flex;align-items:center;justify-content:center;text-transform:uppercase;letter-spacing:.27em;font-size:12px;font-weight:600;color:#83e1d3;gap:13px}
+.seal-overline span,.seal-label:before,.seal-label:after{content:'';flex:1;height:1px;background:linear-gradient(90deg,transparent,#c69c56)}
+.seal-overline span:last-child,.seal-label:after{transform:rotate(180deg)}
+.seal-label{font-size:11px;color:#efce93;letter-spacing:.22em}
+.tribe-row{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:clamp(4px,.65vw,12px);margin:16px 0 12px}
+.app .tribe-row button{padding:0;min-width:0;background:none;border:none;display:grid;gap:7px;justify-items:center;box-shadow:none;color:#dcdbce;font-size:14px}
+.seal-face{display:inline-block;aspect-ratio:1;width:100%;max-width:74px;border:1px solid #a48a60;border-radius:50%;background:url('/art/tribes.png') 0 0/300% 200%;box-shadow:0 2px 8px #0009;transition:.2s}
+.tribe-row button:hover .seal-face{transform:translateY(-3px);border-color:#fff1b9}
+.app .tribe-row button[aria-pressed=true]{color:#94ffeb}
+.tribe-row button[aria-pressed=true] .seal-face{border:2px solid #8ffeed;outline:1px solid #dfbb79;outline-offset:3px;box-shadow:0 0 20px #36d4b955}
+.gift{display:grid;justify-items:center;gap:5px;min-height:75px;font-size:14px;line-height:1.4;color:#d9dfd9;text-shadow:0 1px 4px #000}
+.gift strong{font:20px Georgia,serif;color:#ffe1ae}
+.gift span{max-width:96%}
+.seal-options{padding:16px;display:grid;gap:10px;background:#0b2125;text-align:left}
+.seal-options .setup-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:end;margin:0}
+.seal-options label{display:grid;gap:5px;min-width:0;font-size:14px}
+.seal-options :is(select,input,button){width:100%;min-width:0;min-height:44px;border:1px solid #827454;border-radius:3px;background:#122f32;color:#fff0cf;padding:7px;font-size:14px}
+.seal-options button[aria-pressed=true]{color:#86ffe5;border-color:#68cdbd}
+.seal-options small{display:none}
+.seal-options p{font-size:14px;color:#c5d4d0;margin:0}
+.online-panel .tribes{margin-block:15px}
+.online-panel .tribe-row{gap:6px}
+.online-panel .tribe-row button{font-size:12px}
+.faction-badge .seal-face{width:20px}
+.game-screen .hud-brand .seal-face{width:36px;flex:none}
+.app.game-screen{--hud-panel:#0a1c20f5;--hud-edge:#bd985b99;--hud-wood:linear-gradient(120deg,#163639,#08191dfc)}
+.app.game-screen :is(.hud,.command-deck,.quick-tools,.minimap-shell,.camera-controls,.wall-plan-tray){border:1px solid #987843;background:var(--hud-wood);box-shadow:0 4px 15px #03171770,inset 0 1px #ffdfa12b;border-radius:6px}
+.app.game-screen .hud{border-radius:0;border-width:0 0 1px}
+.app.game-screen .realm-strip,.app.game-screen .command-content{background:#081c1ff5;color:#cfdfd8}
+.app.game-screen .zombie-phase{color:#ff9986}
+.game-screen .quick-tools button:first-child{color:#8deada}
+.game-screen .resource>span{font-variant-numeric:tabular-nums;color:#ffebc6}
+.app.game-screen :is(.command-toggle,.asset-button,.order-buttons button,.management-buttons button,.command-tabs button[aria-selected=true]){background:linear-gradient(#23484a,#133034);border-color:#957842;color:#f4ddae;border-radius:4px}
+.app.game-screen .command-tabs button[aria-selected=true]{box-shadow:inset 0 -2px #75e1cc;color:#a8ffef}
+.app.game-screen .selection-panel{background:linear-gradient(110deg,#0b2429,#103535)}
+.app.game-screen .selection-panel h2{color:#f7d697}
+.app.game-screen .selection-health{accent-color:#49d7bb}
+@media(prefers-reduced-motion:reduce){.seal-face{transition:none}}
+
+.app .seal-options :is(select,input){font-size:16px}
+.app[data-interface-size=large] .seal-content :is(button,select,input){font-size:18px}
+.app[data-interface-size=large] .tribe-row button{font-size:clamp(11px,3.4vw,16px)}
+.seal-actions .solo:hover:not(:disabled),.seal-actions .solo small{color:#33200c}
+.seal-links button{display:inline-flex;align-items:center}
+.gift em{display:block;font-style:normal;color:#8ce2d2;margin-bottom:2px}
+.app.game-screen .gift-cast{position:absolute;top:calc(var(--ledger-height) + var(--status-height) + 8px);left:50%;transform:translateX(-50%);background:#092426f5;color:#8af4de;border:1px solid #b69861;display:flex;gap:9px;align-items:center;justify-content:center;padding:0 14px;font-size:14px;z-index:11;border-radius:5px}
+.gift-cast b{font:16px Georgia,serif;color:#ffe2aa}
+.gift-cast span{font-size:24px}
+.app.game-screen .gift-cast[aria-pressed=true]{box-shadow:0 0 14px #44efc6;background:#145f58}
+.app.game-screen[data-hud-compact=true] .gift-cast{left:8px;top:calc(var(--ledger-height) + 60px);transform:none;font-size:12px;gap:5px;padding:0 9px;min-height:44px}
+.app.game-screen[data-hud-compact=true] .gift-cast b{display:none}
+.app.game-screen[data-hud-compact=true] .command-deck.collapsed .selection-panel{padding-block:0;min-height:0;height:100%}
+.app.game-screen[data-hud-compact=true] .command-toggle{height:42px;min-height:42px}
+@media(max-height:460px){.app.game-screen[data-commands-open=true] .gift-cast{display:none}}
+@media(max-width:700px) and (orientation:portrait){.seal-overline{background:none}.gift em{font-size:12px}}
+
+.raid-watch{position:absolute;top:calc(var(--ledger-height) + 68px);right:9px;color:#ffbea4;background:#2c1114e8;border:1px solid #ab6858;font-size:13px;padding:6px 9px;border-radius:4px;pointer-events:none}
+
+.app.game-screen[data-hud-compact=true] .tutorial:not([data-open=true]){left:108px}
+.app.game-screen[data-hud-compact=true]:has(.tutorial[data-open=true]) :is(.gift-cast,.raid-watch){display:none}
+@media(max-width:360px){.app.game-screen[data-hud-compact=true] .quick-tools button[aria-label="Realm status"]{display:flex}}
+@media(max-width:330px){.raid-watch{top:calc(var(--ledger-height) + 111px);left:8px;right:auto}}
+@media(max-width:700px) and (orientation:portrait){.online-panel .tribe-row{grid-template-columns:repeat(3,1fr)}.online-panel .tribe-row .seal-face{width:42px}}

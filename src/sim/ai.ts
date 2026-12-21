@@ -1,4 +1,4 @@
-import {airborne,buildingStats,factionUnitTypes,unitStats} from './factions';
+import {isTribe,TRIBES,airborne,buildingStats,factionUnitTypes,unitStats} from './factions';
 import type { BuildingType, Entity, GameState, Resource, UnitType } from './types';
 import { distance, military } from './types';
 import { BUILDINGS, AGE_COSTS, UNITS } from './definitions';
@@ -45,14 +45,26 @@ export function updateAI(s:GameState,includeHuman=false):void{
    if(b.type==='smithy'){submit({type:'research',building:b.id,research:p.weapons<=p.armor?'weapons':'armor'});continue;}
    const trains=factionUnitTypes(p,b.type as keyof typeof BUILDINGS).filter(u=>u!=='villager'&&u!=='scout'&&UNITS[u].age<=p.age);if(!trains?.length||army.length>=60)continue;
    if(ageReserved&&p.resources.food<(AGE_COSTS[p.age].food??0)+100)continue;
-   const unit:UnitType=b.type==='workshop'&&!p.faction?(army.filter(e=>e.type==='ram').length<3?'ram':'trebuchet'):trains[Math.floor(random(s)*trains.length)];submit({type:'recruit',building:b.id,unit});
+   const signature=isTribe(p.faction)?TRIBES[p.faction].weapon:undefined;
+   const preferred=signature&&trains.includes(signature)&&army.filter(e=>e.type===signature).length<Math.ceil((army.length+1)*.35);
+   const unit:UnitType=preferred&&affordable(s,p.id,unitStats(signature,p).cost)?signature:b.type==='workshop'&&!p.faction?(army.filter(e=>e.type==='ram').length<3?'ram':'trebuchet'):trains[Math.floor(random(s)*trains.length)];submit({type:'recruit',building:b.id,unit});
   }
   if(ready('market')){for(const r of ['gold','stone']as Resource[])if(p.resources[r]<100){const sell=p.resources.wood>600?'wood':p.resources.food>700?'food':undefined;if(sell)submit({type:'trade',sell,buy:r});}}
   for(const scout of scouts)if(scout.order.kind==='idle'){
    for(let tries=0;tries<12;tries++){const point={x:5+Math.floor(random(s)*(s.size-10)),y:5+Math.floor(random(s)*(s.size-10))};if(!s.explored[p.id][point.y*s.size+point.x]||tries===11){submit({type:'order',ids:[scout.id],order:{kind:'move',point}});break;}}
   }
   const threats=all.filter(e=>military(e)&&hostile(s,p.id,e.owner)&&seen(s,p.id,e)&&distance(e,cap)<18);
-  if(threats.length){submit({type:'order',ids:army.map(e=>e.id),order:{kind:'attackMove',point:{x:threats[0].x,y:threats[0].y}}});for(const w of workers.slice(0,2))if(cap.hp<cap.maxHp*.75)submit({type:'order',ids:[w.id],order:{kind:'repair',target:cap.id}});continue;}
+  if(p.age>=2&&isTribe(p.faction)&&s.tick>=(p.giftReady??0)){
+   const fighting=army.some(e=>e.attackFx&&s.tick-e.attackFx.tick<60);
+   const needed=p.faction==='humans'?buildings.some(b=>b.queue[0]?.kind==='unit'):
+    p.faction==='naga'?army.some(e=>e.hp<e.maxHp*.7):
+    p.faction==='giants'?army.some(e=>e.order.kind==='attack'&&s.entities[e.order.target!]?.kind==='building'&&distance(e,s.entities[e.order.target!])<7):
+    p.faction==='deva'?army.some(e=>e.type==='archer'&&e.attackFx&&s.tick-e.attackFx.tick<60):fighting;
+   if(needed)submit({type:'gift'});
+  }
+  if(threats.length){
+   threats.sort((a,b)=>distance(a,cap)-distance(b,cap)||a.id-b.id);
+   submit({type:'order',ids:army.map(e=>e.id),order:{kind:'attackMove',point:{x:threats[0].x,y:threats[0].y}}});for(const w of workers.slice(0,2))if(cap.hp<cap.maxHp*.75)submit({type:'order',ids:[w.id],order:{kind:'repair',target:cap.id}});continue;}
   const known=Object.values(s.intel[p.id]).filter(e=>e.type==='capital'&&hostile(s,p.id,e.owner)&&s.players[e.owner]?.alive).sort((a,b)=>distance(cap,a)-distance(cap,b));
   const target=known.find(e=>e.id===p.ai.target)??known[0];if(!target||!army.length||p.ai.target!==target.id&&army.length<(s.config.difficulty==='easy'?12:8))continue;
   p.ai.target=target.id;const live=s.entities[target.id],fallen=live&&seen(s,p.id,live)&&live.hp<=0;

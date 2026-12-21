@@ -106,15 +106,16 @@ describe('shared undead actor appearance', () => {
  });
 });
 
-it('keeps fallback zombies anatomical, reaching and independent of city colors and owners', () => {
+it('keeps Mara vanguards articulated and independent of city colors and owners', () => {
  const models = new ModelLibrary();
  try {
-  const parts = models.get('zombie', -2);
+  const parts = models.mara.get(false);
+  expect(parts).toBe(models.get('zombie', -2));
   expect(parts).toBe(models.get('zombie', 7));
-  expect(parts.some(p => p.motion === 'legL' && p.geometry.type !== 'BoxGeometry')).toBe(true);
-  expect(parts.some(p => p.motion === 'arm' && p.position[2] > .2)).toBe(true);
+  expect(parts.some(p => p.joint === 'leg' && p.geometry.type !== 'BoxGeometry')).toBe(true);
+  expect(parts.some(p => p.joint === 'blade' && Math.abs(p.position[0]) > .2)).toBe(true);
   const cityColors = new Set(COLORS.map(color => new Color(color).getHexString()));
   expect(parts.every(p => !cityColors.has(p.material.color.getHexString()))).toBe(true);
-  expect(parts.filter(p => p.material instanceof MeshStandardMaterial && p.material.color.g > p.material.color.r * 1.1).length).toBeGreaterThan(2);
+  expect(parts.some(p => p.joint === 'heart' && p.material instanceof MeshStandardMaterial && p.material.emissive.r > .5)).toBe(true);
  } finally { models.dispose(); }
 });

@@ -1,4 +1,4 @@
-import {FACTIONS,buildingStats,unitStats,validFaction} from './factions';
+import {FACTIONS,isTribe,tribeIds,buildingStats,unitStats,validFaction} from './factions';
 import type { Entity, GameState, MatchConfig, Position } from './types';
 import { BUILDINGS, UNITS, COLORS } from './definitions';
 import { updateVisibility } from './visibility';
@@ -22,14 +22,16 @@ export function createGame(config:MatchConfig):GameState {
  // Normalize only explicitly faction-enabled solo games. Existing saves and
  // factionless callers retain their original neutral balance and random stream.
  if(config.faction&&!config.participants){
-  const choices=Object.values(FACTIONS).filter(f=>f.id!==config.faction),offset=(config.seed>>>0)%choices.length;
+  const tribes=isTribe(config.faction);
+  const choices=(tribes?tribeIds.map(id=>FACTIONS[id]):Object.values(FACTIONS).filter(f=>!isTribe(f.id))).filter(f=>f.id!==config.faction),offset=(config.seed>>>0)%choices.length;
   config={...config,participants:Array.from({length:n},(_,i)=>{
    if(i===0)return{name:'Your kingdom',controller:'human' as const,faction:config.faction};
-   const faction=choices[(offset+i-1)%choices.length];return{name:`${faction.name} commander`,controller:'ai' as const,faction:faction.id};
+   const faction=choices[(offset+i-1)%choices.length];return{name:`${faction.name} commander${i>choices.length?" II":""}`,controller:'ai' as const,faction:faction.id};
   })};
  }
  validateTeams(config.participants);const size=battlefieldSize(n,config.mapSize);
  const s:GameState={version:2,config:{...config,mapSize:config.mapSize??'large',worldGeneration:2},tick:0,rng:(config.seed>>>0)||1,nextId:1,nextEvent:1,size,terrain:[],entities:{},players:[],explored:Array.from({length:n},()=>Array(size*size).fill(0)),visible:Array.from({length:n},()=>Array(size*size).fill(0)),intel:Array.from({length:n},()=>({})),events:[],winner:null,paused:false};
+ const speciesList=config.participants?.some(p=>isTribe(p.faction))?(['deer','cow','deer','deer'] as const):ANIMAL_TYPES;
  const starts=teamStarts(config,size)??(n===2||n===4?[{x:18,y:18},{x:size-20,y:size-20},{x:size-20,y:18},{x:18,y:size-20}]:Array.from({length:n},(_,i)=>{const a=-Math.PI*.75+i*Math.PI*2/n,r=size/2-24;return{x:Math.round(size/2+Math.cos(a)*r),y:Math.round(size/2+Math.sin(a)*r)};}));
  Object.assign(s,generateBattlefield(size,config.seed,config.mapType??'lowlands',starts.slice(0,n)));
  for(let i=0;i<n;i++){
@@ -39,14 +41,14 @@ export function createGame(config:MatchConfig):GameState {
   for(let j=0;j<6;j++)spawn(s,'unit','villager',i,{x:at.x-1+(j%3)*1.3,y:at.y+4+Math.floor(j/3)*1.2});
   spawn(s,'unit','scout',i,{x:at.x+5,y:at.y+3});
   for(let j=0;j<18;j++){const a=j*Math.PI*2/18;spawn(s,'resource','wood',-1,{x:Math.round(at.x+Math.cos(a)*10),y:Math.round(at.y+Math.sin(a)*10)});}
-  for(let j=0;j<4;j++){spawn(s,'resource',ANIMAL_TYPES[j],-1,{x:at.x+5+j,y:at.y-5});spawn(s,'resource','gold',-1,{x:at.x-6+j,y:at.y+5});spawn(s,'resource','stone',-1,{x:at.x-7+j,y:at.y-5});}
+  for(let j=0;j<4;j++){spawn(s,'resource',speciesList[j],-1,{x:at.x+5+j,y:at.y-5});spawn(s,'resource','gold',-1,{x:at.x-6+j,y:at.y+5});spawn(s,'resource','stone',-1,{x:at.x-7+j,y:at.y-5});}
   for(let j=0;j<2;j++)spawn(s,'resource','berries',-1,{x:at.x-4-j*1.5,y:at.y+2});
  }
  const occupied=new Set(Object.values(s.entities).map(e=>`${Math.floor(e.x)},${Math.floor(e.y)}`));
  for(let j=0;j<size*size*.12;j++){
   const x=4+Math.floor(random(s)*(size-8)),y=4+Math.floor(random(s)*(size-8)),tile=s.terrain[y*size+x],key=`${x},${y}`;
   if(isBlockedTerrain(tile)||tile===TERRAIN.ford||tile===TERRAIN.bridge||occupied.has(key)||starts.slice(0,n).some(p=>Math.hypot(x-p.x,y-p.y)<18))continue;
-  const r=random(s),species=ANIMAL_TYPES[Math.floor(random(s)*ANIMAL_TYPES.length)];
+  const r=random(s),species=speciesList[Math.floor(random(s)*speciesList.length)];
   // Trees favor the coherent woodland patches produced by the same map seed.
   if(r<.74&&tile!==TERRAIN.woodland&&random(s)>.08)continue;
   spawn(s,'resource',r<.74?'wood':r<.83?species:r<.87?'berries':r<.94?'stone':'gold',-1,{x,y});occupied.add(key);

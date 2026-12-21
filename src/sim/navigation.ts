@@ -6,7 +6,7 @@ import {allied} from './teams';
 import {environmentFor} from './environment';
 import {FOOD_SOURCES} from './nature';
 import type {FoodSourceType} from './types';
-import {canBuildOnTerrain,isBlockedTerrain} from './terrain';
+import {footprintInMap,canBuildOnTerrain,isBlockedTerrain} from './terrain';
 const navigationCache=new WeakMap<GameState,{signature:string;terrain:number[];grids:Uint8Array[]}>();
 export function navigationGrids(s:GameState):Uint8Array[]{
  const buildings=Object.values(s.entities).filter(e=>e.kind==='building'&&e.type!=='farm');
@@ -42,7 +42,7 @@ export function approach(s:GameState,from:Position,target:Entity,grid:Uint8Array
  points.sort((a,b)=>distance(a,from)-distance(b,from));return points[0]??{x:target.x-1,y:target.y+1};
 }
 export function canPlace(s:GameState,type:keyof typeof BUILDINGS,p:Position):boolean{
- const n=BUILDINGS[type].size;if(!bounds(s,p)||p.x+n>=s.size-1||p.y+n>=s.size-1||!canBuildOnTerrain(s.terrain,s.size,p.x,p.y,n,s.elevation))return false;
+ const n=BUILDINGS[type].size;if(!footprintInMap(s.size,p.x,p.y,n)||!canBuildOnTerrain(s.terrain,s.size,p.x,p.y,n,s.elevation))return false;
  return !Object.values(s.entities).some(e=>e.kind==='building'&&p.x<e.x+buildingSize(e)&&p.x+n>e.x&&p.y<e.y+buildingSize(e)&&p.y+n>e.y||e.kind==='resource'&&e.amount>0&&e.x>=p.x&&e.x<p.x+n&&e.y>=p.y&&e.y<p.y+n);
 }
 export function pathfind(s:GameState,start:Position,goal:Position,owner:number,grid=blockedGrid(s,owner),allowPartial=false):Position[]{

@@ -1,9 +1,12 @@
+import {TribalModels} from './tribal-units';
+import {specialty} from '../sim/arsenal';
+import {MaraModels} from './mara3d';
 import {BoxGeometry,SphereGeometry,CylinderGeometry,ConeGeometry,DodecahedronGeometry,TorusGeometry,BufferGeometry,Float32BufferAttribute,MeshStandardMaterial,CapsuleGeometry,LatheGeometry,Vector2,Object3D,PlaneGeometry,Texture,DoubleSide} from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {SurfaceLibrary,type Surface} from './surfaces3d';
 import type {Entity} from '../sim/types';
 import {BUILDINGS,COLORS} from '../sim/definitions';
-export interface ModelPart {geometry:BufferGeometry;material:MeshStandardMaterial;position:[number,number,number];scale:[number,number,number];rotation:[number,number,number];motion?:'legL'|'legR'|'arm'|'weapon'|'flag'|'gate'}
+export interface ModelPart {articulation?:'maul';geometry:BufferGeometry;material:MeshStandardMaterial;position:[number,number,number];scale:[number,number,number];rotation:[number,number,number];motion?:'legL'|'legR'|'arm'|'weapon'|'flag'|'gate'}
 /** Original ore dressing. Four shared material batches retain exposed country
  * rock, broad gold seams and warm loose scree rather than a yellow silhouette.
  * Imported source geometry can be folded into the same batches. */
@@ -55,8 +58,22 @@ export function createGoldDeposit(core:ModelPart[]=[]):ModelPart[]{
  return parts;
 }
 export class ModelLibrary {
+ readonly tribal=new TribalModels();
+ readonly mara=new MaraModels();
  private surfaces=new SurfaceLibrary();private merged=new Map<string,BufferGeometry>();private cache=new Map<string,ModelPart[]>();private materials=new Map<string,MeshStandardMaterial>();private naturalTextures?:Map<string,Texture>;private gold?:ModelPart[];
- private geometries={box:new BoxGeometry(1,1,1),sphere:new SphereGeometry(.5,12,8),limb:new CapsuleGeometry(.5,1,3,8).scale(1,.5,1).translate(0,-.5,0),torso:new LatheGeometry([new Vector2(.14,0),new Vector2(.19,.08),new Vector2(.16,.25),new Vector2(.23,.45),new Vector2(.17,.52)],10),cylinder:new CylinderGeometry(.5,.5,1,10),cone:new ConeGeometry(.5,1,10),rock:this.organic(false),foliage:this.organic(true),branch:this.branch(),bow:new TorusGeometry(.5,.055,4,10,Math.PI),roof:this.roof()};
+ private geometries={box:new BoxGeometry(1,1,1),sphere:new SphereGeometry(.5,12,8),limb:new CapsuleGeometry(.5,1,3,8).scale(1,.5,1).translate(0,-.5,0),torso:new LatheGeometry([new Vector2(.14,0),new Vector2(.19,.08),new Vector2(.16,.25),new Vector2(.23,.45),new Vector2(.17,.52)],10),cylinder:new CylinderGeometry(.5,.5,1,10),cone:new ConeGeometry(.5,1,10),rock:this.organic(false),foliage:this.organic(true),frond:this.frond(),branch:this.branch(),bow:new TorusGeometry(.5,.055,4,10,Math.PI),roof:this.roof()};
+ private frond(){
+  const v:number[]=[];
+  // Arching pinnate leaves. Each leaflet has a raised ridge and hanging tip.
+  for(let j=0;j<12;j++){
+   const t=j/12,x=t*1.65,y=Math.sin(t*3.14)*.46-.4*t,w=.06+Math.sin(t*3.14)*.28;
+   for(const d of [-1,1]){
+    const a=[x,y,0],b=[x+.23,y-.13,d*w],c=[x+.135,y+.035,d*.08],e=[x+.12,y,0];
+    v.push(...a,...c,...b,...c,...e,...b,...b,...c,...a,...b,...e,...c);
+   }
+  }
+  const g=new BufferGeometry();g.setAttribute('position',new Float32BufferAttribute(v,3));g.computeVertexNormals();return g;
+ }
  private branch():BufferGeometry{const parts=[new PlaneGeometry(1,1),new PlaneGeometry(1,1).rotateY(Math.PI/2),new PlaneGeometry(1,1).rotateX(-Math.PI/2)];const geometry=mergeGeometries(parts,false)!;for(const part of parts)part.dispose();
   // This photo atlas contains cones and bark as well as foliage. Sample its upper-left needle sprig.
   const uv=geometry.getAttribute('uv');for(let i=0;i<uv.count;i++)uv.setXY(i,.05+uv.getX(i)*.15,.62+uv.getY(i)*.34);return geometry;}
@@ -76,6 +93,8 @@ export class ModelLibrary {
   const surface:Surface|undefined=['#89958c','#78818b','#c8a84e','#9b8a55'].includes(color)?'rock':stone.includes(color)?'stone':wood.includes(color)?'wood':['#a76042','#824c39','#596369'].includes(color)?'roof':color==='#d5ceb0'||color==='#d1c3a2'?'plaster':COLORS.includes(color)?'cloth':color==='#aeb9b9'||color==='#5e6c70'?'metal':['#2e5740','#3d6b43','#557c47'].includes(color)?'leaf':color==='#725e3d'?'earth':undefined;
   const textures=surface?this.surfaces.get(surface):undefined;
   m=new MeshStandardMaterial({color,roughness:surface==='metal'?.43:.94,metalness:surface==='metal'?.65:0,flatShading:false,map:textures?.map,bumpMap:textures?.bump,bumpScale:surface==='stone'?.055:surface==='wood'?.025:.012});
+  if(color==='#ff2035'){m.emissive.setHex(0xff0011);m.emissiveIntensity=2;}
+  if(color==='#181c29'||color==='#495367'){m.metalness=.55;m.roughness=.29;}
   this.applyNaturalTexture(color,m);this.materials.set(color,m);return m;
  }
  private compile(parts:ModelPart[]):ModelPart[]{
@@ -91,7 +110,7 @@ export class ModelLibrary {
   return result;
  }
 
- get(type:Entity['type'],owner:number,variant=0):ModelPart[]{const key=`${type}:${type==='zombie'?-2:owner}:${type==='wood'?variant%4:0}`;const cached=this.cache.get(key);if(cached)return cached;const parts:ModelPart[]=[],team=COLORS[Math.max(0,owner)]??COLORS[0];
+ get(type:Entity['type'],owner:number,variant=0):ModelPart[]{const special=specialty(type);if(special)return this.tribal.get(special.unit,owner);if(type==='zombie')return this.mara.get(variant===1);const key=`${type}:${owner}:${type==='wood'?variant%5:0}`;const cached=this.cache.get(key);if(cached)return cached;const parts:ModelPart[]=[],team=COLORS[Math.max(0,owner)]??COLORS[0];
   const add=(shape:keyof typeof this.geometries,color:string,p:[number,number,number],s:[number,number,number],r:[number,number,number]=[0,0,0],motion?:ModelPart['motion'])=>parts.push({geometry:this.geometries[shape],material:this.material(color),position:p,scale:s,rotation:r,motion});
   const box=(color:string,x:number,y:number,z:number,w:number,h:number,d:number,motion?:ModelPart['motion'])=>add('box',color,[x,y,z],[w,h,d],[0,0,0],motion);
   const post=(x:number,z:number,h:number,color='#705139')=>add('cylinder',color,[x,h/2,z],[.1,h,.1]);
@@ -114,7 +133,12 @@ export class ModelLibrary {
    if(armored){add('sphere','#aeb9b9',[0,base+1.58,-.013],[.28,.25,.28]);box('#5e6c70',0,base+1.49,.133,.025,.11,.035);}
    else{add('sphere','#5a4939',[0,base+1.59,-.025],[.25,.17,.24]);add('cylinder','#a18a58',[0,base+1.64,0],[.36,.035,.36]);}
   };
-  if(type==='wood'){
+  if(type==='wood'&&variant===4){
+   add('cylinder','#826143',[.15,1.6,0],[.22,3.24,.22],[0,0,-.095]);
+   for(let j=0;j<10;j++)add('cylinder','#51391f',[.03*j,.32*j,0],[.23,.042,.23],[0,0,-.095]);
+   for(let j=0;j<11;j++)add('frond',j%3===0?'#86aa45':j%3===1?'#457636':'#285439',[.30,3.17,0],[1,1,1],[0,j*2.4,.48-(j%4)*.23]);
+   for(let j=0;j<5;j++)add('sphere','#897737',[.3+.14*Math.sin(j*1.26),3.04,.14*Math.cos(j*1.26)],[.21,.26,.21]);
+  }else if(type==='wood'){
    const species=variant%4;
    if(species<2){const birch=species===1;add('cylinder',birch?'#d3cdb6':'#705139',[0,birch?1.35:1,0],[birch?.16:.3,birch?2.7:2,birch?.16:.3],[0,0,birch?-.065:.045]);
     if(birch)for(let i=0;i<7;i++)add('cylinder','#5c6255',[0,.35+i*.32,0],[.17,.035,.17],[0,i,0]);
@@ -130,24 +154,6 @@ export class ModelLibrary {
    parts.push(...this.gold);
   }
   else if(type==='stone'){for(let i=0;i<4;i++)add('rock','#78818b',[(i%2-.5)*.5,.24+(i===3?.15:0),(Math.floor(i/2)-.5)*.5],[.75,.55,.7],[0,i*.9,.15]);}
-  else if(type==='zombie'){
-   // Anatomical fallback shares the same slumped, unarmed silhouette and neutral
-   // palette while the imported pose banks load. No city cloth or team badge.
-   add('torso','#373c30',[0,.73,.03],[.94,1,.72],[.37,0,.045]);
-   add('sphere','#818f72',[0,1.31,.19],[.23,.3,.24],[.18,0,-.12]);
-   add('cylinder','#929e7d',[0,1.17,.15],[.1,.16,.1],[.4,0,0]);
-   add('sphere','#67775e',[.055,1.28,.3],[.075,.1,.045]);
-   for(const side of [-1,1]){
-    add('limb','#45483a',[side*.105,.76,0],[.145,.69,.16],[side*.09,0,side*.06],side<0?'legL':'legR');
-    add('sphere','#30352d',[side*.105,.09,.065],[.18,.15,.28]);
-    add('sphere','#49513e',[side*.22,1.1,.09],[.18,.2,.21]);
-    add('limb','#929e7d',[side*.24,1.08,.15],[.11,.42,.12],[-1.16,0,side*.12],'arm');
-    add('sphere','#818f72',[side*.28,.91,.51],[.105,.14,.11],[-.65,0,0],'arm');
-    add('sphere','#222b22',[side*.05,1.34,.3],[.035,.028,.018]);
-    add('cone','#373c30',[side*.115,.71,.075],[.15,.25,.1],[Math.PI,0,side*.2]);
-   }
-   add('sphere','#41483a',[0,1.42,.16],[.22,.12,.22],[.12,0,-.12]);
-  }
   else if(type==='deer'){
    add('sphere','#997654',[0,.79,0],[1.05,.47,.4]);add('sphere','#b18c65',[-.25,.77,0],[.4,.43,.38]);add('sphere','#dab78a',[0,.65,0],[.65,.16,.28]);
    for(const x of [-.31,.3])for(const z of [-.13,.13]){add('limb','#6f5039',[x,.72,z],[.075,.65,.075],[0,0,x<0?-.07:.09],x<0?'legL':'legR');}
@@ -195,5 +201,5 @@ export class ModelLibrary {
   const compiled=this.compile(parts);this.cache.set(key,compiled);return compiled;
  }
  updateLighting(daylight:number):void{const windows=this.materials.get('#7e9f9e');if(windows){windows.emissive.setHex(0xeab66e);windows.emissiveIntensity=(1-daylight)*.5;}}
- dispose():void{for(const g of Object.values(this.geometries))g.dispose();for(const m of this.materials.values())m.dispose();for(const g of this.merged.values())g.dispose();this.merged.clear();this.surfaces.dispose();this.cache.clear();this.materials.clear();}
+ dispose():void{this.tribal.dispose();this.mara.dispose();for(const g of Object.values(this.geometries))g.dispose();for(const m of this.materials.values())m.dispose();for(const g of this.merged.values())g.dispose();this.merged.clear();this.surfaces.dispose();this.cache.clear();this.materials.clear();}
 }

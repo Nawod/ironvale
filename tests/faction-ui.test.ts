@@ -7,8 +7,8 @@ import {UnitTactics} from '../src/ui/UnitTactics';
 import {createGame,spawn} from '../src/sim/world';
 import {snapshot} from '../src/sim/visibility';
 
-it('offers all ten factions, makes legendary status explicit and describes real specialties',()=>{
- const html=renderToStaticMarkup(createElement(FactionSelect,{value:'ravana',onChange:()=>{}}));expect((html.match(/<option /g)??[]).length).toBe(10);expect(html).toContain('Legendary');expect(html).toContain('Dandu Monara');expect(html).toContain('Cross-era');expect(html).toContain('Kingdom and army');
+it('offers six tribes and describes their gifts',()=>{
+ const html=renderToStaticMarkup(createElement(FactionSelect,{value:'raksha',onChange:()=>{}}));expect((html.match(/<button /g)??[]).length).toBe(6);expect(html).toContain('Forge fire');expect(html).toContain('Dandu Monara');expect(html).not.toContain('British');expect(html).toContain('Choose your tribe');
 });
 function panel(faction:'british'|'polonnaruwa'|'dutch',type:'range'|'market'|'villager'){
  const s=createGame({opponents:1,difficulty:'normal',seed:42,faction});s.players[0].age=3;const e=spawn(s,type==='villager'?'unit':'building',type,0,{x:23,y:23});return renderToStaticMarkup(createElement(CommandPanel,{snapshot:snapshot(s),selected:[e],mode:'',issue:()=>{},select:()=>{},setMode:()=>{},setPlacement:()=>{}}));

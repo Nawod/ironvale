@@ -1,0 +1,19 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kingdom Lanka • The Six settlements</title>
+<style>
+body{max-width:1440px;margin:auto;padding:3vw;background:#0c1916;color:#f5ddb3;font:16px system-ui}h1,h2{font:normal clamp(26px,4vw,48px) Georgia;margin:12px 0}h2{font-size:26px}small{letter-spacing:.22em;color:#dfb576}nav{display:flex;gap:8px;flex-wrap:wrap;margin:22px 0}button{border:1px solid #d1a569;background:none;color:inherit;font:inherit;border-radius:5px;padding:9px 16px;cursor:pointer}button[aria-pressed=true]{background:#edc581;color:#10211c}main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(420px,100%),1fr));gap:20px}img{display:block;width:100%;border-radius:5px}a{cursor:zoom-in}p{color:#bbcbc0}
+</style><small>KINGDOM LANKA &nbsp; / &nbsp; 3D</small><h1>Six settlements</h1><p>Choose a view, then select any image to inspect the full battlefield capture.</p>
+<nav></nav><main></main><script>
+const modes={hall:'Town halls',guards:'Characters',walls:'Fortifications',city:'Full settlements'};
+for(const [mode,title] of Object.entries(modes)){
+ const b=document.createElement('button');b.textContent=title;document.querySelector('nav').append(b);
+ b.onclick=()=>{
+  for(const other of document.querySelectorAll('button'))other.setAttribute('aria-pressed',String(other===b));
+  document.querySelector('main').innerHTML=['Yakka','Raksha','Naga','Deva','Giants','Humans'].map(name=>{
+   const file=name.toLowerCase()+'-'+mode+'.jpg';
+   return '<section><h2>'+name+'</h2><a href="'+file+'"><img src="'+file+'" alt="'+name+' '+title+'"></a></section>';
+  }).join('');
+ };
+}
+document.querySelector('button').click();
+</script></html>

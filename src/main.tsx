@@ -1,9 +1,14 @@
 import React from 'react';
 import {createRoot} from 'react-dom/client';
 import App from './App';
+import '@fontsource/cinzel/latin-600.css';
+import '@fontsource-variable/source-sans-3';
 import './styles.css';
 import './ui/game-hud.css';
 import './ui/medieval-hud.css';
 import './ui/medieval-shell.css';
 import './ui/economy.css';
+import './ui/seal.css';
+import './ui/royal.css';
+import './ui/field-guide.css';
 createRoot(document.getElementById('root')!).render(<App/>);

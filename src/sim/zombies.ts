@@ -26,7 +26,8 @@ function refill(s:GameState,cities:Entity[],zombies:Entity[],grid:Uint8Array,cyc
    const n=hash(s.config.seed,cycle*997+city.id*131+attempt),tree=forests[n%forests.length],angle=(n%6283)/1000;
    const point={x:Math.floor(tree.x+Math.cos(angle)*2)+.5,y:Math.floor(tree.y+Math.sin(angle)*2)+.5};
    if(!bounds(s,point)||nearestCity(point).id!==city.id||grid[Math.floor(point.y)*s.size+Math.floor(point.x)]||cities.some(c=>distance(point,cityCenter(c))<16)||Object.values(s.entities).some(e=>e.hp>0&&distance(e,point)<.7))continue;
-   const zombie=spawn(s,'unit','zombie',-2,point);zombie.home={...point};zombies.push(zombie);count++;total++;
+   const zombie=spawn(s,'unit','zombie',-2,point);if(count===0&&cycle>=1)zombie.hp=zombie.maxHp=360;
+   zombie.home={...point};zombies.push(zombie);count++;total++;
   }
  }
 }
@@ -49,7 +50,8 @@ export function updateZombies(s:GameState,dt:number,grid:Uint8Array):void{
   if(current&&canAttack(z,current)&&current.hp>0&&z.order.kind==='attack'&&(s.tick+z.id)%20!==0)continue;
   const local=targets.filter(t=>adjacentDistance(z,t)<=8).sort((a,b)=>(a.kind==='unit'?0:3)+adjacentDistance(z,a)-((b.kind==='unit'?0:3)+adjacentDistance(z,b))||a.id-b.id);
   const city=cities.slice().sort((a,b)=>distance(z,cityCenter(a))-distance(z,cityCenter(b))||a.id-b.id)[0];
-  const objective=local[0]??(city.hp>0?city:targets.filter(t=>t.owner===city.owner).sort((a,b)=>distance(z,a)-distance(z,b)||a.id-b.id)[0]);
+  const siege=z.maxHp>200;
+  const objective=(siege?local.find(t=>t.kind==='building'):undefined)??local[0]??(city.hp>0?city:targets.filter(t=>t.owner===city.owner).sort((a,b)=>distance(z,a)-distance(z,b)||a.id-b.id)[0]);
   if(!objective){assignZombie(z,{kind:'idle'});continue;}
   const reachable=(t:Entity)=>adjacentDistance(z,t)<=1.25||pathfind(s,z,approach(s,z,t,grid),-2,grid).length>0;
   let target=objective;

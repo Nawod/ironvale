@@ -38,7 +38,7 @@ test('online workers retain and resume their own assignments through server snap
  let latest:any;page.on('websocket',socket=>socket.on('framereceived',frame=>{try{const packet=JSON.parse(String(frame.payload));if(packet.type==='snapshot')latest=packet.snapshot;}catch{}}));
  const context=await browser.newContext({viewport:{width:1024,height:768}}),friend=await context.newPage();
  try{
-  for(const [p,name]of [[page,'Worker host'],[friend,'Worker guest']]as const){await p.goto('/');await p.getByRole('button',{name:'Play with Freinds',exact:true}).click();await p.getByLabel('Your name').fill(name);}
+  for(const [p,name]of [[page,'Worker host'],[friend,'Worker guest']]as const){await p.goto('/');await p.getByRole('button',{name:'Play with friends',exact:true}).click();await p.getByLabel('Your name').fill(name);}
   await page.getByRole('button',{name:'Create room',exact:true}).click();await page.getByRole('button',{name:'Open room',exact:true}).click();const code=await page.getByTestId('room-code').textContent();
   await friend.getByRole('button',{name:'Join room',exact:true}).click();await friend.getByLabel('Room code').fill(code!);await friend.getByRole('button',{name:'Join friends',exact:true}).click();
   for(const p of [page,friend])await p.getByRole('button',{name:'Ready',exact:true}).click();await page.getByRole('button',{name:'Start match',exact:true}).click();

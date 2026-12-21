@@ -1,3 +1,7 @@
+import {wallPlanPreview} from '../src/render/wall-planning';
+import {wallLayouts} from '../src/render/wall-orientation';
+import {snapshot} from '../src/sim/visibility';
+import {encodeSave,decodeSave} from '../src/sim/save';
 import {expect,it} from 'vitest';
 import {createGame,spawn} from '../src/sim/world';
 import {command,step} from '../src/sim/engine';
@@ -40,7 +44,7 @@ it.each(['water','bridge','ford','gate','house','enemy','resource','ruin'])('rej
 });
 it('rejects insufficient funds, locked stone walls, invalid routes and no usable workers without mutation',()=>{
  const{s,w}=setup();s.players[0].resources.wood=8;unchanged(s,()=>line(s,w),/resources/i);s.players[0].age=1;unchanged(s,()=>line(s,w,undefined,undefined,{building:'wall'}),/advance/i);
- for(const [start,end]of [[{x:NaN,y:24},{x:25,y:24}],[{x:24,y:24},{x:90,y:24}],[{x:0,y:24},{x:25,y:24}],[{x:s.size-2,y:24},{x:s.size-2,y:24}]] as [Position,Position][])unchanged(s,()=>line(s,w,start,end),/line|map|land/i);
+ for(const [start,end]of [[{x:NaN,y:24},{x:25,y:24}],[{x:24,y:24},{x:90,y:24}],[{x:-1,y:24},{x:25,y:24}],[{x:s.size-2,y:24},{x:s.size,y:24}]] as [Position,Position][])unchanged(s,()=>line(s,w,start,end),/line|map|land/i);
  for(const extra of [{workers:[]},{workers:[-1]},{workers:[w.id+100]},{workers:Array(1001).fill(w.id)},{building:'gate'}])unchanged(s,()=>line(s,w,undefined,undefined,extra),/villager|selection|wall/i);
  for(const extra of [{hp:0},{owner:1},{garrisoned:123},{kind:'resource' as const}]){Object.assign(w,{hp:55,owner:0,garrisoned:undefined,kind:'unit'},extra);unchanged(s,()=>line(s,w),/villager/i);}
 });
@@ -82,4 +86,28 @@ it('validates wall line commands for online transport and ignores forged player 
  const c={type:'buildWallLine',player:7,building:'palisade',start:{x:24.5,y:24},end:{x:26,y:25},workers:[1,1,2]};
  expect(validateCommand(c)).toEqual({...c,player:0,workers:[1,2]});
  for(const patch of [{building:'gate'},{building:'house'},{start:{x:NaN,y:2}},{end:{x:257,y:4}},{end:{x:90,y:24}},{workers:[]},{workers:[0]},{workers:Array(1001).fill(1)},{workers:'1'}])expect(()=>validateCommand({...c,...patch})).toThrow(/invalid/i);
+});
+
+it.each(['palisade','wall'] as const)('builds and saves %s to all four corners from inside the playable grid',building=>{
+ for(const right of [false,true])for(const bottom of [false,true]){
+  const {s,w}=setup(),x=right?s.size-1:0,y=bottom?s.size-1:0;
+  const start={x:x+(right?-2:2),y},end={x,y};
+  w.x=start.x+.5;w.y=bottom?s.size-1.5:1.5;
+  expect(wallPlanPreview(snapshot(s),building,start,end).error).toBeUndefined();
+  expect(line(s,w,start,end,{building})).toBeNull();
+  for(let i=0;i<650&&sites(s).some(b=>b.progress<1);i++)step(s,1,false);
+  expect(sites(s).map(b=>b.progress)).toEqual([1,1,1]);
+  const corner=sites(s)[2],layout=wallLayouts(sites(s),s.size).get(corner.id)!;
+  expect(layout.mask&10).toBe(10);
+  expect(wallLayouts(sites(s),s.size).get(sites(s)[1].id)?.mask).toBe(10);
+  expect(decodeSave(encodeSave(s)).entities[corner.id].x).toBe(x);
+ }
+});
+it('allows single walls on the outer row but retains visibility, terrain and house setbacks',()=>{
+ const {s,w}=setup(),point={x:0,y:30};
+ const build=(building:'palisade'|'house')=>command(s,{type:'build',building,point,player:0,workers:[w.id]});
+ expect(build('house')).toBeTruthy();
+ s.visible[0][30*s.size]=0;expect(build('palisade')).toMatch(/scout/i);
+ s.visible[0][30*s.size]=1;s.terrain[30*s.size]=3;expect(build('palisade')).toBeTruthy();
+ s.terrain[30*s.size]=0;expect(build('palisade')).toBeNull();
 });

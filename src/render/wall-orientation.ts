@@ -7,7 +7,7 @@ import type {BuildingType,Entity} from '../sim/types';
 export interface WallLayout {yaw:number;mask:number;gatePorts:number}
 
 /** Infer connected models from this player's known snapshot, never the hidden world. */
-export function wallLayouts(entities:readonly Entity[]):Map<number,WallLayout>{
+export function wallLayouts(entities:readonly Entity[],size?:number):Map<number,WallLayout>{
  const walls=entities.filter(e=>e.kind==='building'&&e.hp>0&&(e.type==='palisade'||e.type==='wall'||e.type==='gate'));
  const occupied=new Set<string>(),key=(owner:number,x:number,y:number)=>`${owner}:${x}:${y}`;
  // Footprints are bounded (one tile for walls, two for gates), so both passes are O(n).
@@ -19,6 +19,13 @@ export function wallLayouts(entities:readonly Entity[]):Map<number,WallLayout>{
   for(let offset=0;offset<n;offset++){
    const sides=[occupied.has(key(e.owner,e.x+offset,e.y-1)),occupied.has(key(e.owner,e.x+n,e.y+offset)),occupied.has(key(e.owner,e.x+offset,e.y+n)),occupied.has(key(e.owner,e.x-1,e.y+offset))];
    for(let side=0;side<4;side++)if(sides[side]){mask|=1<<side;if(n===2)gatePorts|=1<<(side*2+offset);}
+  }
+  // Continue the terminal half segment to the map boundary.
+  if(n===1&&size!==undefined&&(!mask||(mask&(mask-1))===0)){
+   if(e.y===0)mask|=1;
+   if(e.x===size-1)mask|=2;
+   if(e.y===size-1)mask|=4;
+   if(e.x===0)mask|=8;
   }
   // Count connected sides, not tiles: a gate beside two tiles is still one connection.
   const vertical=Number(Boolean(mask&1))+Number(Boolean(mask&4))>Number(Boolean(mask&2))+Number(Boolean(mask&8));

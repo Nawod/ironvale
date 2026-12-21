@@ -1,42 +1,65 @@
+import {carvePier} from './tribal-pier';
 import {BoxGeometry,BufferGeometry,CylinderGeometry,SphereGeometry,ConeGeometry,TorusGeometry,Float32BufferAttribute,MeshStandardMaterial,Object3D} from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {BUILDINGS,COLORS} from '../sim/definitions';
-import type {BuildingType,Entity} from '../sim/types';
+import type {BuildingType,Entity,TribeId} from '../sim/types';
 import type {ModelPart} from './models3d';
 import {SurfaceLibrary,type Surface} from './surfaces3d';
+import {YakkaBank} from './yakka-carving';
+import {carveCity} from './yakka-city';
 import type {WallLayout} from './wall-orientation';
 
 type Vec=[number,number,number];
-type Palette='stone'|'trim'|'mortar'|'plaster'|'wood'|'timber'|'roof'|'slate'|'dark'|'glass'|'metal'|'brass'|'soil'|'leaf'|'wheat'|'red'|'cloth'|'team'|'fire';
+type Palette='basalt'|'obsidian'|'stone'|'trim'|'mortar'|'plaster'|'wood'|'timber'|'roof'|'slate'|'dark'|'glass'|'metal'|'brass'|'soil'|'leaf'|'wheat'|'red'|'cloth'|'team'|'fire';
 interface Detail {shape:keyof MedievalBuildings['shapes'];color:Palette;p:Vec;s:Vec;r:Vec;motion?:ModelPart['motion']}
 interface TemplatePart {geometry:BufferGeometry;color:Palette;position:Vec;scale:Vec;rotation:Vec;motion?:ModelPart['motion']}
-const PALETTE:Record<Palette,[string,Surface?]>={stone:['#9b9b87','stone'],trim:['#c6c1a6','stone'],mortar:['#747765','stone'],plaster:['#e0cfaa','plaster'],wood:['#98704a','wood'],timber:['#513a2a','wood'],roof:['#a85d43','roof'],slate:['#586974','roof'],dark:['#252b29'],glass:['#6e8b83'],metal:['#505b59','metal'],brass:['#b49a5a','metal'],soil:['#634a32','earth'],leaf:['#52733d','leaf'],wheat:['#ceb773','leaf'],red:['#a14c35','leaf'],cloth:['#e1d5b5','cloth'],team:['#ffffff','cloth'],fire:['#ed9038']};
+const PALETTE:Record<Palette,[string,Surface?]>={basalt:['#514c50','stone'],obsidian:['#302831','stone'],stone:['#9b9b87','stone'],trim:['#c6c1a6','stone'],mortar:['#747765','stone'],plaster:['#e0cfaa','plaster'],wood:['#98704a','wood'],timber:['#513a2a','wood'],roof:['#a85d43','roof'],slate:['#586974','roof'],dark:['#252b29'],glass:['#6e8b83'],metal:['#505b59','metal'],brass:['#b49a5a','metal'],soil:['#634a32','earth'],leaf:['#52733d','leaf'],wheat:['#ceb773','leaf'],red:['#a14c35','leaf'],cloth:['#e1d5b5','cloth'],team:['#ffffff','cloth'],fire:['#ed9038']};
 const finite=(n:number,fallback:number)=>Number.isFinite(n)?n:fallback;
 
 /** Original architecture. Templates own their geometry; owner variants share it.
  * Only finite type/age/tier/connection/owner variants are cached, never entity identity. */
 export class MedievalBuildings {
- readonly shapes={box:new BoxGeometry(1,1,1),cylinder:new CylinderGeometry(.5,.5,1,12),sphere:new SphereGeometry(.5,10,7),crop:new SphereGeometry(.5,6,4),cone:new ConeGeometry(.5,1,12),ring:new TorusGeometry(.5,.07,5,16),roof:this.roofGeometry()};
+ readonly shapes={pavilion:new CylinderGeometry(.22,.5,1,4),box:new BoxGeometry(1,1,1),cylinder:new CylinderGeometry(.5,.5,1,12),sphere:new SphereGeometry(.5,10,7),crop:new SphereGeometry(.5,6,4),cone:new ConeGeometry(.5,1,12),ring:new TorusGeometry(.5,.07,5,16),roof:this.roofGeometry()};
  private surfaces=new SurfaceLibrary();
  private templates=new Map<string,TemplatePart[]>();
  private cache=new Map<string,ModelPart[]>();
  private materials=new Map<string,MeshStandardMaterial>();
  private geometry=new Set<BufferGeometry>();
  private daylight=1;
+ private yakka=new YakkaBank();
  private disposed=false;
 
- get(entity:Entity,age:number,layout?:WallLayout):ModelPart[]|undefined {
+ get(entity:Entity,age:number,layout?:WallLayout,mythic=false,styleId:TribeId|boolean=false):ModelPart[]|undefined {
   if(this.disposed||entity.kind!=='building'||entity.hp<=0||!Object.hasOwn(BUILDINGS,entity.type))return undefined;
   const type=entity.type as BuildingType,era=Math.min(3,Math.max(1,Math.floor(finite(age,1)))),owner=Math.min(7,Math.max(0,Math.floor(finite(entity.owner,0))));
   const tier=type==='wall'&&entity.wallTier===3?3:0,fortification=type==='palisade'||type==='wall'||type==='gate';
   const mask=(Math.floor(finite(layout?.mask??10,10))&15)||10,gatePorts=Math.floor(finite(layout?.gatePorts??0,0))&255;
   // Fortifications have no age-dependent decoration. Their finite connection variants
   // therefore share geometry across ages as well as across city colors and entities.
-  const templateKey=`${type}:${fortification?1:era}:${tier}:${type==='gate'?gatePorts:fortification?mask:0}`,key=`${templateKey}:${owner}`;
+  const tribe=styleId===true?'yakka':styleId;
+  const style=tribe?tribe+'-':'';
+  const temple=mythic&&type==='capital';
+  const templateKey=`${style}${temple?'seal-':''}${type}:${fortification?1:era}:${tier}:${type==='gate'?gatePorts:fortification?mask:0}`,key=`${templateKey}:${owner}`;
   const cached=this.cache.get(key);if(cached)return cached;
   let template=this.templates.get(templateKey);
-  if(!template){template=this.compile(this.build(type,fortification?1:era,tier,mask,gatePorts));this.templates.set(templateKey,template);}
-  const result=template.map(part=>({...part,material:this.material(part.color,owner)}));
+  if(!template){const details=tribe&&!fortification&&type!=='farm'?[]:this.build(type,fortification?1:era,tier,mask,gatePorts,temple,!!tribe);
+   if(tribe)for(const part of details){
+    if(tribe!=='yakka'){
+     if(part.color==='stone'||part.color==='mortar')part.color=({raksha:'roof',deva:'stone',naga:'plaster',giants:'stone',humans:'wood'} as const)[tribe];
+     if(part.color==='trim')part.color=({raksha:'basalt',deva:'leaf',naga:'brass',giants:'mortar',humans:'timber'} as const)[tribe];
+     continue;
+    }
+    if(part.color==='stone'||part.color==='mortar')part.color='basalt';
+    else if(part.color==='trim')part.color='obsidian';
+    else if(part.color==='metal'||part.color==='timber')part.color='brass';
+   }
+   template=this.compile(details);this.templates.set(templateKey,template);}
+  const result:ModelPart[]=template.map(part=>({...part,material:this.material(part.color,owner)}));
+  const pier=fortification&&type!=='gate'&&mask!==10&&mask!==5;
+  if(tribe&&pier){
+   const end=(mask&(mask-1))===0;
+   result.push(...this.yakka.get(style+type+':'+tier+(end?':end':':junction'),owner,k=>carvePier(k,tribe,type==='palisade',tier===3,end)));
+  }else if(tribe)result.push(...this.yakka.get(style+type+':'+tier+':'+(type==='capital'?era:1),owner,k=>carveCity(k,type,tier===3,era,tribe)));
   this.cache.set(key,result);return result;
  }
 
@@ -50,7 +73,7 @@ export class MedievalBuildings {
   for(const shape of Object.values(this.shapes))shape.dispose();
   for(const geometry of this.geometry)geometry.dispose();
   for(const material of this.materials.values())material.dispose();
-  this.surfaces.dispose();this.templates.clear();this.cache.clear();this.materials.clear();this.geometry.clear();
+  this.yakka.dispose();this.surfaces.dispose();this.templates.clear();this.cache.clear();this.materials.clear();this.geometry.clear();
  }
 
  private material(color:Palette,owner:number):MeshStandardMaterial {
@@ -86,7 +109,7 @@ export class MedievalBuildings {
   return result;
  }
 
- private build(type:BuildingType,age:number,tier:number,mask:number,gatePorts:number):Detail[] {
+ private build(type:BuildingType,age:number,tier:number,mask:number,gatePorts:number,temple:boolean,tribal:boolean):Detail[] {
   const parts:Detail[]=[],n=BUILDINGS[type].size,upper=age>=2,imperial=age===3;
   const add=(shape:Detail['shape'],color:Palette,p:Vec,s:Vec,r:Vec=[0,0,0],motion?:ModelPart['motion'])=>parts.push({shape,color,p,s,r,motion});
   const box=(c:Palette,x:number,y:number,z:number,w:number,h:number,d:number,r:Vec=[0,0,0],motion?:ModelPart['motion'])=>add('box',c,[x,y,z],[w,h,d],r,motion);
@@ -194,11 +217,18 @@ export class MedievalBuildings {
    if(tier===3)box('trim',0,.9,0,.72,1.8,.72);
   }else if(type==='gate'){
    foundation(2.08,1.2);
-   for(const x of [-.77,.77])stoneTower(x,0,.5,2.05);
+   for(const x of [-.77,.77]){
+    stoneTower(x,0,.5,2.05);
+    if(tribal){
+     // Carry the gate piers past the offset side connections on both faces.
+     box('stone',x,1.1,0,.49,2.14,1.41);
+     for(const y of [.28,1.69,2.12])box('trim',x,y,0,.51,.092,1.45);
+    }
+   }
    box('stone',0,2.02,0,1.13,.45,.72);crenellations(0,0,1.12,.72,2.28);
    // Merge the real slats by material; no opaque static panel fills the passage.
    for(let i=0;i<7;i++)box('wood',(i-3)*.142,.91,.16,.125,1.54,.09,[0,0,0],'gate');
-   for(const y of [.43,1.39])box('metal',0,y,.22,.95,.06,.04,[0,0,0],'gate');
+   for(const y of [.43,1.39])for(const z of tribal?[.1,.22]:[.22])box('metal',0,y,z,.95,.06,.04,[0,0,0],'gate');
    for(let port=0;port<8;port++)if(gatePorts&(1<<port)){
     const side=port>>1,offset=(port&1)?.5:-.5;
     if(side===1||side===3){
@@ -211,10 +241,10 @@ export class MedievalBuildings {
    }
    flag(.76,0,2.55);
   }else if(type==='farm'){
-   box('soil',0,.065,0,2.93,.13,2.93);
+   box('glass',0,.07,0,2.93,.14,2.93);
    for(let row=0;row<7;row++){
-    const x=(row-3)*.39;box('mortar',x,.105,0,.1,.045,2.78);box('soil',x+.13,.15,0,.2,.12,2.77);
-    for(let plant=0;plant<7;plant++){const z=(plant-3)*.37;if(age===1){for(const sign of [-1,1])beam('wheat',[x+.13,.19,z],[x+.13+sign*.065,.51+(plant%2)*.04,z+.035],.025);add('cone','wheat',[x+.13,.57,z],[.075,.2,.075]);}
+    const x=(row-3)*.39;box('soil',x,.126,0,.08,.048,2.78);box('soil',x+.13,.15,0,.2,.12,2.77);
+    for(let plant=0;plant<7;plant++){const z=(plant-3)*.37;if(age<3){for(const sign of [-1,1])beam('leaf',[x+.13,.19,z],[x+.13+sign*.065,.51+(plant%2)*.04,z+.035],.025);add('cone','wheat',[x+.13,.57,z],[.075,.2,.075]);}
      else{add('crop','leaf',[x+.13,.26,z],[.24,.15,.24]);for(const sign of [-1,1])add('crop','leaf',[x+.13+sign*.065,.27,z],[.09,.12,.23],[0,sign*.5,sign*.5]);if(imperial)add('crop','red',[x+.13,.31,z],[.08,.07,.08]);}}
    }
    for(const x of [-1.44,1.44]){box('wood',x,.16,0,.045,.18,2.91);for(const z of [-1.4,0,1.4])post(x,z,.4);}
@@ -229,6 +259,26 @@ export class MedievalBuildings {
    for(const z of [-1.52,1.22]){crenellations(0,z,2.7,.23,3);box('trim',0,1.16,z,2.8,.12,.27);}
    door(0,1.21,.95,1.5,.2,true);box('trim',0,.13,1.55,1.36,.16,.64);
    for(const x of [-.96,.96]){box('team',x,2.15,1.195,.27,.86,.025);box('brass',x,2.63,1.21,.37,.07,.045);window(x,2.55,1.2,.18,.36);}
+  }else if(temple){
+   foundation();
+   for(let i=0;i<3;i++)box('trim',0,.19+.09*i,1.26-i*.13,1.95-.14*i,.12,.34);
+   box('stone',0,.31,-.19,2.66,.27,2.35);
+   box('wood',0,1,-.35,1.72,1.15,1.38);
+   door(0,.35,.52,1,.44);
+   for(const side of [-1,1])for(const z of [-1.12,-.15,.86]){
+    const x=side*1.11;post(x,z,1.48,'timber',.44);
+    for(const y of [.54,1.64,1.75])box('brass',x,y,z,.16,.065,.16);
+    beam('timber',[x,1.35,z],[side*.7,1.84,z],.09);
+   }
+   for(let tier=0;tier<3;tier++){
+    const y=1.8+tier*.4,w=2.96-tier*.72;
+    add('pavilion','roof',[0,y+.04,-.14],[w*1.41,.38,w*1.27],[0,Math.PI/4,0]);
+    box('timber',0,y-.15,-.14,w,.085,w*.9);
+    box('brass',0,y-.1,-.14,w,.035,w*.9);
+   }
+   for(const d of [-1,1])box('team',d*.89,1.27,.93,.36,.72,.045);
+   box('brass',0,2.87,-.14,.74,.08,.68);
+   flag(-1.23,1.04,.38);
   }else if(type==='capital'){
    foundation();box('trim',0,.205,.72,2.52,.05,1.16);
    hall(-.23,-.48,2.06,1.45,1.72,.83);hall(-1,.59,.53,1.14,1.22,.55,false);
@@ -297,7 +347,7 @@ export class MedievalBuildings {
    for(let i=0;i<4;i++)box('wood',.85,.29+i*.075,-.05,.45,.06,1.15);box('metal',-.2,.79,.65,.55,.07,.13);flag(-1.02,-.88,2.85);
   }
   // Small cloth badges retain city identity even on early economic buildings.
-  if(!parts.some(part=>part.color==='team')){
+  if(!(tribal&&(type==='wall'||type==='palisade'))&&!parts.some(part=>part.color==='team')){
    const marker:Partial<Record<BuildingType,Vec>>={house:[-.5,1.12,.64],storage:[.49,1.1,.58],smithy:[-.58,1.1,.44],farm:[1.44,.48,1.16],wall:[0,1.22,tier===3?.38:.29],palisade:[0,1.12,.18]};
    const [x,y,z]=marker[type]??[0,1,n*.48];
    if(type==='farm')post(x,z,.62,'timber');

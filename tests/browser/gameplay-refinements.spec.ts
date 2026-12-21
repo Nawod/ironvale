@@ -6,7 +6,7 @@ import {encodeSave} from '../../src/sim/save';
 import {RTSCamera} from '../../src/render/camera3d';
 
 test('highlighted friends button and one-click army selection are available',async({page})=>{
- await page.goto('/');await expect(page.getByRole('button',{name:'Play with Freinds',exact:true})).toBeVisible();
+ await page.goto('/');await expect(page.getByRole('button',{name:'Play with friends',exact:true})).toBeVisible();
  await page.getByRole('button',{name:'Begin your reign'}).click();await page.getByRole('button',{name:'Select all army',exact:true}).click();await expect(page.locator('.selection-panel')).toContainText('Scout');
 });
 test('touch workers gather and move through direct battlefield taps',async({page},info)=>{

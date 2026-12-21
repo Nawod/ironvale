@@ -28,19 +28,19 @@ test('campaign setup stays readable and preserves the chosen match options',asyn
  await page.goto('/');
  const minimum=info.project.name==='desktop'?16:14;
  await readableControl(page.getByRole('button',{name:'Begin your reign',exact:true}),minimum);
- await readableControl(page.getByRole('button',{name:'Play with Freinds',exact:true}),minimum);
- await expect(page.locator('.battlefield canvas')).toHaveAttribute('data-model-detail',/ready|fallback/);
+ await readableControl(page.getByRole('button',{name:'Play with friends',exact:true}),minimum);
+ await expect(page.locator('.tribe-row button')).toHaveCount(6);
  await page.screenshot({path:`test-results/${info.project.name}-readable-menu.png`});
+ await page.getByText('Match setup').click();
  await readableControl(page.getByLabel('Computer rivals'),minimum);
  await readableControl(page.getByLabel('Difficulty',{exact:true}),minimum);
  await readableControl(page.getByLabel('Map seed',{exact:true}),minimum);
- await page.getByRole('button',{name:'Three rivals'}).click();
+ await page.getByLabel('Computer rivals').selectOption('3');
  await page.getByLabel('Difficulty',{exact:true}).selectOption('hard');
  await expect(page.locator('#difficulty-description')).toContainText('Faster decisions');
  await page.getByLabel('Map seed',{exact:true}).fill('A readable realm');
  await page.getByRole('button',{name:'Learn as you play'}).click();
- const vista=await page.locator('.menu-panel').evaluate(element=>{const rect=element.getBoundingClientRect();return innerWidth<700?rect.top:innerWidth-rect.right;});
- expect(vista).toBeGreaterThanOrEqual(140);
+ await expect(page.locator('.seal-home')).toBeInViewport();
  await page.getByRole('button',{name:'Begin your reign',exact:true}).click();
  await openRealmStatus(page);
  await expect(page.getByTestId('empire-count')).toContainText('4 empires');
@@ -80,7 +80,7 @@ test('resource ledger, world clock and production controls remain legible withou
 });
 
 test('interface text preference and online entry remain usable',async({page},info)=>{
- await page.goto('/');await page.getByRole('button',{name:'Play with Freinds',exact:true}).click();
+ await page.goto('/');await page.getByRole('button',{name:'Play with friends',exact:true}).click();
  await expect(page.getByLabel('Online multiplayer')).toBeVisible();await readableControl(page.getByRole('button',{name:'Create room',exact:true}),14);
  await page.getByRole('button',{name:'Close online lobby',exact:true}).click();await page.getByRole('button',{name:'Begin your reign',exact:true}).click();
  const menu=await openGameMenu(page);await menu.getByRole('button',{name:'Settings',exact:true}).click();await page.getByLabel('Interface text size',{exact:true}).selectOption('large');

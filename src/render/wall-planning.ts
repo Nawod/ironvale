@@ -20,7 +20,7 @@ export function wallPlanPreview(s:Snapshot,building:'palisade'|'wall',start:Posi
  const obstacles=s.entities.filter(e=>e.kind==='building'||e.kind==='resource'&&e.amount>0);
  let jobs=0;
  for(const tile of result.tiles){
-  tile.valid=canBuildOnTerrain(s.terrain,s.size,tile.x,tile.y,1);
+  tile.valid=canBuildOnTerrain(s.terrain,s.size,tile.x,tile.y,1,s.elevation);
   let existing=false;
   for(const e of obstacles){
    const n=e.kind==='building'?BUILDINGS[e.type as keyof typeof BUILDINGS].size:0;

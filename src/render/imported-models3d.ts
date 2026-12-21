@@ -1,3 +1,4 @@
+import {stroke,WorkerTools,type Job} from './worker-motion';
 import {
  AnimationMixer, BoxGeometry, BufferGeometry, CylinderGeometry,
  Float32BufferAttribute, Group, Matrix4, Mesh, MeshStandardMaterial, Object3D,
@@ -19,7 +20,7 @@ export const MODEL_TEXTURE_URLS = {
  groundArm: './models/materials/ground_arm.jpg',
 } as const;
 export type ModelTexture = keyof typeof MODEL_TEXTURE_URLS;
-export interface ImportedPoseOptions { time: number; moving: boolean; working: boolean; attacking: boolean; detail?: 'full' | 'crowd' }
+export interface ImportedPoseOptions { job?:Job; unarmed?:boolean; phase?:number; time: number; moving: boolean; working: boolean; attacking: boolean; detail?: 'full' | 'crowd' }
 type PoseKind = 'idle' | 'walk' | 'work' | 'attack';
 type AssetLoader = (url: string) => Promise<GLTF>;
 type TextureAssetLoader = (url: string) => Promise<Texture>;
@@ -117,6 +118,9 @@ export class ImportedModels {
  status: 'idle' | 'loading' | 'ready' | 'failed' | 'disposed' = 'idle';
  error?: string;
  private pending?: Promise<void>;
+ readonly tools=new WorkerTools();
+ private workerRigs=new Map<string,{model:Object3D;mixer:AnimationMixer;sample:(job:Job,phase:number,crowd:boolean)=>ModelPart[]}>();
+ private workerSources=new Set<BufferGeometry>();
  private cycles = new Map<string, PoseCycle>();
  private cached = new Map<string, ModelPart[]>();
  private geometries = new Set<BufferGeometry>();
@@ -188,7 +192,7 @@ export class ImportedModels {
    // Source rigs are no longer needed after baking. Baked parts retain their materials/textures.
    const sourceGeometry = new Set<BufferGeometry>(), sourceSkeletons = new Set<Skeleton>();
    for (const gltf of assets.values()) gltf.scene.traverse(node => { if (node instanceof Mesh) sourceGeometry.add(node.geometry); if (node instanceof SkinnedMesh) sourceSkeletons.add(node.skeleton); });
-   for (const geometry of sourceGeometry) if (this.geometries.delete(geometry)) geometry.dispose();
+   for (const geometry of sourceGeometry) if (!this.workerSources.has(geometry)&&this.geometries.delete(geometry)) geometry.dispose();
    for (const skeleton of sourceSkeletons) if (this.skeletons.delete(skeleton)) skeleton.dispose();
   }
  }
@@ -206,6 +210,14 @@ export class ImportedModels {
   });
  }
 
+ private recordHead(model:Object3D,parts:ModelPart[],floor=0){
+  const head=model.getObjectByName('head'),skin=parts.find(p=>p.material===this.paletteSkin);
+  if(!skin||!head)return;
+  const point=head.getWorldPosition(new Vector3());
+  point.y+=.144-floor;
+  skin.geometry.userData.tribeHead=point;
+ }
+
  private remember(parts: ModelPart[]): ModelPart[] {
   for (const p of parts) { p.geometry.userData.importedActor = true; this.geometries.add(p.geometry); }
   return parts;
@@ -217,6 +229,7 @@ export class ImportedModels {
   root.scale.setScalar(.9); root.add(model);
   model.traverse(node => { if (node instanceof Mesh) { node.userData.importedDetailCell = .025; node.userData.importedCrowdCell = .14; } });
   const mixer = new AnimationMixer(model);
+  let retained=false;
   try {
    for (const [kind, animation] of Object.entries({ idle: 'idle', walk: 'move_slow', work: 'attack_01', attack: 'attack_01' }) as [PoseKind, string][]) {
     const clip = source.animations.find(clip => clip.name === animation);
@@ -265,14 +278,51 @@ export class ImportedModels {
      root.updateMatrixWorld(true);
      const parts = this.remember(bakeStaticPose(root, detail === 'crowd' ? 'crowd' : true)), floor = this.ground(parts);
      const right = model.getObjectByName('handR')!.getWorldPosition(new Vector3()), left = model.getObjectByName('handL')!.getWorldPosition(new Vector3());
+     this.recordHead(model,parts,floor);
      right.y -= floor; left.y -= floor;
      cycle.frames.push({ parts, right: new Matrix4().setPosition(right), left: new Matrix4().setPosition(left), action: kind, phase }); this.poseCount++;
+    }
+    const villager=ARMY_OUTFITS[outfit][0];
+    if(villager.startsWith('villager')&&kind!=='attack'){
+     this.cycles.set(villager+':bare-'+kind+ (detail==='crowd'?':crowd':''),cycle);
     }
     for (const type of ARMY_OUTFITS[outfit]) this.cycles.set(`${type}:${kind}${detail === 'crowd' ? ':crowd' : ''}`, {
      duration: cycle.duration, frames: cycle.frames.map(frame => ({ ...frame, parts: [...frame.parts, ...this.equipment(type.split('.')[0], frame, assets, detail)] })),
     });
    }
-  } finally { this.releaseRig(model, mixer); }
+   const villager=ARMY_OUTFITS[outfit][0];
+   // Keep one sampler per civilian outfit. Every villager shares a finite
+   // pose cache, including across owners and tribes. No per-actor mixer.
+   if(villager.startsWith('villager')&&detail==='full'){
+    mixer.stopAllAction();
+    const idle=mixer.clipAction(source.animations.find(c=>c.name==='idle')!).reset().play();
+    model.traverse(n=>{if(n instanceof Mesh)this.workerSources.add(n.geometry);});
+    const chest=model.getObjectByName('chest')!,spine=model.getObjectByName('spine')!;
+    const legs=['L','R'].map(side=>['thigh','shin','foot'].map(name=>model.getObjectByName(name+side)!));
+    const joints=[chest,spine,...legs.flat()];
+    const rest=joints.map(node=>node.quaternion.clone());
+    this.workerRigs.set(villager,{model,mixer,sample:(job,phase,crowd)=>{
+     const pose=stroke(job,phase);
+     joints.forEach((node,i)=>node.quaternion.copy(rest[i]));
+     idle.time=0;mixer.update(0);
+     spine.rotateX(pose.bend*.52);chest.rotateX(pose.bend*.48);chest.rotateY(pose.twist);
+     for(const [index,[thigh,shin,foot]] of legs.entries()){
+      const split=(index===0?1:-1)*(job==='hunt'?.38:.16);
+      const knee=pose.bend*.49+.12;
+      thigh.rotateX(-knee-split);shin.rotateX(knee*2);foot.rotateX(split-knee);
+     }
+     for(const [bone,vector] of [['upper_armR',pose.right],['forearmR',pose.elbow],['upper_armL',pose.left],['forearmL',pose.wrist]] as const)
+      this.pointBone(model,bone,new Vector3().fromArray(vector));
+     root.updateMatrixWorld(true);
+     const parts=this.remember(bakeStaticPose(root,crowd?'crowd':true)),floor=this.ground(parts);
+     this.recordHead(model,parts,floor);
+     const hand=model.getObjectByName('handR')!.getWorldPosition(new Vector3());hand.y-=floor;
+     parts.push(...this.tools.get(job,hand,phase));this.poseCount++;
+     return parts;
+    }});
+    retained=true;
+   }
+  } finally { if(!retained)this.releaseRig(model,mixer); }
  }
 
  /** One unarmed undead bank reuses a shipped free rig, independent of city/ID.
@@ -349,7 +399,8 @@ export class ImportedModels {
     for (let i = 0; i < (kind === 'idle' ? 1 : SAMPLES); i++) {
      action.time = clip.duration * i / SAMPLES; horseMixer.update(0); horseRoot.updateMatrixWorld(true);
      const parts = this.remember(bakeStaticPose(horseRoot)); const floor = this.ground(parts);
-     for (const part of parts) part.geometry.userData.importedMount = true;
+     const brow=horse.getObjectByName('Head')!.getWorldPosition(new Vector3());brow.y-=floor;
+     for (const part of parts) {part.geometry.userData.importedMount = true;part.geometry.userData.brow=brow;}
      const seat = horse.getObjectByName('Torso2')!.getWorldPosition(new Vector3()); seat.y += .19 - floor; seat.z -= .1;
      horseFrames.push({ parts, seat }); this.poseCount++;
     }
@@ -382,6 +433,7 @@ export class ImportedModels {
        root.position.copy(horseFrames[i].seat).sub(pelvis); root.updateMatrixWorld(true);
        const parts = this.remember(bakeStaticPose(root, detail === 'crowd' ? 'crowd' : true));
        const right = new Matrix4().setPosition(model.getObjectByName('handR')!.getWorldPosition(new Vector3())), left = new Matrix4().setPosition(model.getObjectByName('handL')!.getWorldPosition(new Vector3()));
+       this.recordHead(model,parts);
        const frame: PoseFrame = { parts, right, left, action: kind, phase: i / SAMPLES };
        frames.push({ ...frame, parts: [...horseFrames[i].parts, ...parts, ...this.equipment(type, frame, assets, detail), ...this.saddle(horseFrames[i].seat, type, frame)] }); this.poseCount++;
       }
@@ -521,12 +573,27 @@ export class ImportedModels {
   const rawType = String(entity.type), type = rawType === 'villager' ? `villager.v${((entity.id % 3) + 3) % 3}` : rawType, animal = ANIMAL_TYPES.includes(type);
   const kind: PoseKind = animal ? options.moving ? 'walk' : 'idle' : options.attacking ? 'attack' : options.working ? 'work' : options.moving ? 'walk' : 'idle';
   const detail = options.detail === 'crowd' && !animal ? 'crowd' : 'full';
-  const cycle = this.cycles.get(`${type}:${kind}${detail === 'crowd' ? ':crowd' : ''}`); if (!cycle) return;
+  if(rawType==='villager'&&kind==='work'&&options.job){
+   const crowd=detail==='crowd',count=crowd?4:12;
+   const index=Math.min(count-1,Math.max(0,Math.floor((options.phase??0)*count)));
+   const key=type+':'+options.job+':'+detail+':'+index;
+   let base=this.cached.get(key);
+   if(!base){
+    const rig=this.workerRigs.get(type);if(!rig)return;
+    base=rig.sample(options.job,index/count,crowd);this.cached.set(key,base);
+   }
+   const owner=Math.max(0,entity.owner)%this.teams.length,city=key+':'+owner;
+   let parts=this.cached.get(city);
+   if(!parts){parts=base.map(p=>p.material===this.accent?{...p,material:this.teams[owner]}:p);this.cached.set(city,parts);}
+   return parts;
+  }
+  const action=rawType==='villager'&&kind!=='attack'&&options.unarmed?'bare-'+kind:kind;
+  const cycle = this.cycles.get(`${type}:${action}${detail === 'crowd' ? ':crowd' : ''}`); if (!cycle) return;
   const seconds = Number.isFinite(options.time) ? options.time : 0;
-  const phase = ((seconds + (entity.id % 17) * .073) % cycle.duration + cycle.duration) % cycle.duration;
+  const phase = options.phase!==undefined?options.phase*cycle.duration:((seconds + (entity.id % 17) * .073) % cycle.duration + cycle.duration) % cycle.duration;
   const index = Math.min(cycle.frames.length - 1, Math.floor(phase / cycle.duration * cycle.frames.length));
   const frame = cycle.frames[index]; if (animal || type === 'zombie') return frame.parts;
-  const owner = Math.max(0, entity.owner) % this.teams.length, key = `${type}:${kind}:${index}:${owner}:${detail}`;
+  const owner = Math.max(0, entity.owner) % this.teams.length, key = `${type}:${action}:${index}:${owner}:${detail}`;
   let result = this.cached.get(key);
   if (!result) { result = frame.parts.map(p => p.material === this.accent ? { ...p, material: this.teams[owner] } : p); this.cached.set(key, result); }
   return result;
@@ -575,7 +642,7 @@ export class ImportedModels {
    for (const attribute of Object.values(geometry.attributes)) geometryBytes += attribute.array.byteLength;
    geometryBytes += geometry.index?.array.byteLength ?? 0;
   }
-  return { status: this.status, poseFrames: this.poseCount, bakedGeometries: this.geometries.size, geometryBytes, triangles, materials: this.materials.size, liveMixers: 0 };
+  return { status: this.status, poseFrames: this.poseCount, bakedGeometries: this.geometries.size, geometryBytes, triangles, materials: this.materials.size, workerSamplers:this.workerRigs.size, liveMixers: 0 };
  }
 
  private release(): void {
@@ -584,7 +651,9 @@ export class ImportedModels {
   for (const texture of this.textures) this.releaseTexture(texture);
   for (const skeleton of this.skeletons) skeleton.dispose();
   this.geometries.clear(); this.materials.clear(); this.textures.clear(); this.skeletons.clear();
-  this.cycles.clear(); this.cached.clear(); this.textureCache.clear();
+  for(const {model,mixer} of this.workerRigs.values())this.releaseRig(model,mixer);
+  this.workerRigs.clear();this.workerSources.clear();
+  this.tools.dispose();this.cycles.clear(); this.cached.clear(); this.textureCache.clear();
  }
 
  dispose(): void { if (this.status === 'disposed') return; this.status = 'disposed'; this.release(); }

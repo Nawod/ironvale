@@ -116,7 +116,7 @@ export class HistoricalModels {
   const action: Action = options.attacking ? 'attack' : options.working ? 'work' : options.moving ? 'walk' : 'idle';
   const cycle = outfit.cycles[action];
   const time = Number.isFinite(options.time) ? options.time : 0;
-  const phase = ((time + (entity.id % 17) * .073) % cycle.duration + cycle.duration) % cycle.duration;
+  const phase = options.phase!==undefined?options.phase*cycle.duration:((time + (entity.id % 17) * .073) % cycle.duration + cycle.duration) % cycle.duration;
   // Dense armies share two native phases (0 and 4), cutting animation batch
   // combinations without extra geometry or changing outfit/city materials.
   const phaseCount = options.detail === 'crowd' ? Math.min(2, cycle.frames.length) : cycle.frames.length;
