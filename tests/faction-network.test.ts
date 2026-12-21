@@ -20,7 +20,7 @@ function fixture(){
 }
 
 it('validates faction choices on every entry path and removes forged target seats',()=>{
- for(const message of [{...create,faction:'ravana'},{type:'join',code:'ABC234',name:'Guest',faction:'jaffna'},{type:'queue',name:'Guest',count:2,faction:'british'},{type:'faction',faction:'kandy',seat:1}]){
+ for(const message of [{...create,faction:'raksha'},{type:'join',code:'ABC234',name:'Guest',faction:'naga'},{type:'queue',name:'Guest',count:2,faction:'humans'},{type:'faction',faction:'deva',seat:1}]){
   const validated=validateMessage(message);expect(validated).toMatchObject({faction:message.faction});expect(validated).not.toHaveProperty('seat');
  }
  for(const faction of ['unknown','__proto__','constructor',null,23,{}])for(const message of [{...create,faction},{type:'join',code:'ABC234',name:'Guest',faction},{type:'queue',name:'Guest',count:2,faction},{type:'faction',faction}])expect(()=>validateMessage(message)).toThrow();
@@ -28,50 +28,50 @@ it('validates faction choices on every entry path and removes forged target seat
 });
 
 it('lets each player change only their own faction, clears readiness and retains team voice',()=>{
- const f=fixture();for(const id of ['a','b'])f.connect(id);f.send('a',{...create,mode:'teams',faction:'anuradhapura'});const code=f.sent.a.find(m=>m.type==='joined').room.code;
- f.send('b',{type:'join',code,name:'Guest',faction:'jaffna'});f.send('b',{type:'team',team:0});
+ const f=fixture();for(const id of ['a','b'])f.connect(id);f.send('a',{...create,mode:'teams',faction:'yakka'});const code=f.sent.a.find(m=>m.type==='joined').room.code;
+ f.send('b',{type:'join',code,name:'Guest',faction:'naga'});f.send('b',{type:'team',team:0});
  for(const id of ['a','b']){f.send(id,{type:'voiceState',channel:'team',muted:false,session:1});f.send(id,{type:'ready',ready:true});}
- f.send('b',{type:'faction',faction:'ravana',seat:0});const room=f.service.rooms.get(code)!;
- expect(room.players.map(p=>(p as any).faction)).toEqual(['anuradhapura','ravana']);expect(room.players.every(p=>!p.ready)).toBe(true);
+ f.send('b',{type:'faction',faction:'raksha',seat:0});const room=f.service.rooms.get(code)!;
+ expect(room.players.map(p=>(p as any).faction)).toEqual(['yakka','raksha']);expect(room.players.every(p=>!p.ready)).toBe(true);
  expect(f.sent.a.filter(m=>m.type==='voicePeers').at(-1).peers.map((p:any)=>p.id)).toEqual(['a','b']);
- expect(f.sent.a.filter(m=>m.type==='room').at(-1).room.players[1].faction).toBe('ravana');
- f.send('b',{type:'team',team:1});f.readyStart(['a','b']);expect(f.drivers[0].room.config?.participants?.map(p=>(p as any).faction)).toEqual(['anuradhapura','ravana']);
- f.send('a',{type:'faction',faction:'dutch'});expect(f.sent.a.at(-1).type).toBe('error');expect((room.players[0] as any).faction).toBe('anuradhapura');
+ expect(f.sent.a.filter(m=>m.type==='room').at(-1).room.players[1].faction).toBe('raksha');
+ f.send('b',{type:'team',team:1});f.readyStart(['a','b']);expect(f.drivers[0].room.config?.participants?.map(p=>(p as any).faction)).toEqual(['yakka','raksha']);
+ f.send('a',{type:'faction',faction:'giants'});expect(f.sent.a.at(-1).type).toBe('error');expect((room.players[0] as any).faction).toBe('yakka');
 });
 
 it('preserves unequal 2v4 teams and match options alongside independent factions',()=>{
- const f=fixture(),ids=Array.from({length:6},(_,i)=>`p${i}`),factions=['kandy','ravana','dutch','chola','elara','polonnaruwa'];
+ const f=fixture(),ids=Array.from({length:6},(_,i)=>`p${i}`),factions=['deva','raksha','giants','yakka','humans','naga'];
  ids.forEach(f.connect);f.send('p0',{...create,mode:'teams',zombies:true,mapType:'riverlands',mapSize:'huge',faction:factions[0]});const code=f.sent.p0.find(m=>m.type==='joined').room.code;
  for(let i=1;i<6;i++)f.send(ids[i],{type:'join',name:ids[i],code,faction:factions[i]});for(let i=0;i<6;i++)f.send('p0',{type:'team',seat:i,team:i<2?0:1});f.readyStart(ids);
  expect(f.drivers[0].room.config).toMatchObject({zombies:true,mapType:'riverlands',mapSize:'huge'});expect(f.drivers[0].room.config?.participants?.map(p=>({team:p.team,faction:(p as any).faction}))).toEqual(factions.map((faction,i)=>({team:i<2?0:1,faction})));
 });
 
 it('matches different factions together and retains individual choices after countdown cancellation',()=>{
- const f=fixture();for(const [id,faction] of [['a','anuradhapura'],['b','british'],['c','ravana']]){f.connect(id);f.send(id,{type:'queue',name:id,count:2,mode:'teams',zombies:true,mapType:'riverlands',mapSize:'huge',faction});}
- f.send('a',{type:'cancel'});f.advance(11);expect(f.drivers).toHaveLength(1);expect(f.drivers[0].room.config?.participants?.map(p=>({name:p.name,faction:(p as any).faction}))).toEqual([{name:'c',faction:'ravana'},{name:'b',faction:'british'}]);
+ const f=fixture();for(const [id,faction] of [['a','yakka'],['b','humans'],['c','raksha']]){f.connect(id);f.send(id,{type:'queue',name:id,count:2,mode:'teams',zombies:true,mapType:'riverlands',mapSize:'huge',faction});}
+ f.send('a',{type:'cancel'});f.advance(11);expect(f.drivers).toHaveLength(1);expect(f.drivers[0].room.config?.participants?.map(p=>({name:p.name,faction:(p as any).faction}))).toEqual([{name:'c',faction:'raksha'},{name:'b',faction:'humans'}]);
  expect(f.drivers[0].room.config).toMatchObject({zombies:true,mapType:'riverlands',mapSize:'huge'});
 });
 
 it('gives filled AI seats deterministic explicit factions while preserving human choices',()=>{
- const f=fixture();for(const id of ['a','b'])f.connect(id);f.send('a',{...create,fillAI:true,faction:'ravana'});const code=f.sent.a.find(m=>m.type==='joined').room.code;f.send('b',{type:'join',name:'Guest',code,faction:'dutch'});f.readyStart(['a','b']);
- const participants=f.drivers[0].room.config!.participants!;expect(participants.slice(0,2).map(p=>p.faction)).toEqual(['ravana','dutch']);expect(participants.slice(2).every(p=>p.controller==='ai'&&validFaction(p.faction))).toBe(true);expect(new Set(participants.slice(2).map(p=>p.faction)).size).toBe(6);
+ const f=fixture();for(const id of ['a','b'])f.connect(id);f.send('a',{...create,fillAI:true,faction:'raksha'});const code=f.sent.a.find(m=>m.type==='joined').room.code;f.send('b',{type:'join',name:'Guest',code,faction:'giants'});f.readyStart(['a','b']);
+ const participants=f.drivers[0].room.config!.participants!;expect(participants.slice(0,2).map(p=>p.faction)).toEqual(['raksha','giants']);expect(participants.slice(2).every(p=>p.controller==='ai'&&validFaction(p.faction))).toBe(true);expect(new Set(participants.slice(2).map(p=>p.faction)).size).toBe(6);
 });
 
 it('keeps factions during reconnect, restored rooms and eventual AI takeover',()=>{
- const f=fixture();for(const id of ['a','b'])f.connect(id);f.send('a',{...create,faction:'ravana'});const joined=f.sent.a.find(m=>m.type==='joined');f.send('b',{type:'join',name:'Guest',code:joined.room.code});f.readyStart(['a','b']);
- const room=f.drivers[0].room;expect((room.players[1] as any).faction).toBe('anuradhapura');f.service.disconnect('a');f.connect('resumed');f.send('resumed',{type:'resume',code:room.code,token:joined.token});expect(f.sent.resumed.find(m=>m.type==='joined').room.players[0].faction).toBe('ravana');
- f.service.restore(room);f.connect('restored');f.send('restored',{type:'resume',code:room.code,token:joined.token});expect(f.sent.restored.find(m=>m.type==='joined').room.players[0].faction).toBe('ravana');
- f.service.disconnect('restored');f.advance(51);expect(room.players[0].controller).toBe('ai');expect((room.players[0] as any).faction).toBe('ravana');
+ const f=fixture();for(const id of ['a','b'])f.connect(id);f.send('a',{...create,faction:'raksha'});const joined=f.sent.a.find(m=>m.type==='joined');f.send('b',{type:'join',name:'Guest',code:joined.room.code});f.readyStart(['a','b']);
+ const room=f.drivers[0].room;expect((room.players[1] as any).faction).toBe('yakka');f.service.disconnect('a');f.connect('resumed');f.send('resumed',{type:'resume',code:room.code,token:joined.token});expect(f.sent.resumed.find(m=>m.type==='joined').room.players[0].faction).toBe('raksha');
+ f.service.restore(room);f.connect('restored');f.send('restored',{type:'resume',code:room.code,token:joined.token});expect(f.sent.restored.find(m=>m.type==='joined').room.players[0].faction).toBe('raksha');
+ f.service.disconnect('restored');f.advance(51);expect(room.players[0].controller).toBe('ai');expect((room.players[0] as any).faction).toBe('raksha');
 });
 
 it('roundtrips checkpoint factions, accepts neutral legacy seats and rejects invalid or conflicting metadata',async()=>{
  const dir=await mkdtemp(join(tmpdir(),'lanka-factions-')),error=vi.spyOn(console,'error').mockImplementation(()=>{});
  try{
-  const f=fixture();for(const id of ['a','b'])f.connect(id);f.send('a',{...create,faction:'ravana'});const code=f.sent.a.find(m=>m.type==='joined').room.code;f.send('b',{type:'join',name:'Guest',code,faction:'jaffna'});f.readyStart(['a','b']);
+  const f=fixture();for(const id of ['a','b'])f.connect(id);f.send('a',{...create,faction:'raksha'});const code=f.sent.a.find(m=>m.type==='joined').room.code;f.send('b',{type:'join',name:'Guest',code,faction:'naga'});f.readyStart(['a','b']);
   const room=f.drivers[0].room;room.lastState=createGame(room.config!);const store=new CheckpointStore(dir);await store.init();store.save(room);await store.flush();
-  const path=join(dir,`${code}.json`),saved=JSON.parse(await readFile(path,'utf8'));expect((await store.load())[0].players.map(p=>(p as any).faction)).toEqual(['ravana','jaffna']);
-  for(const faction of ['unknown','constructor','anuradhapura']){const damaged=structuredClone(saved);damaged.room.players[0].faction=faction;await writeFile(path,JSON.stringify(damaged));expect(await store.load()).toHaveLength(0);}
-  for(const faction of ['unknown','kandy']){const damaged=structuredClone(saved);damaged.room.config.participants[0].faction=faction;await writeFile(path,JSON.stringify(damaged));expect(await store.load()).toHaveLength(0);}
+  const path=join(dir,`${code}.json`),saved=JSON.parse(await readFile(path,'utf8'));expect((await store.load())[0].players.map(p=>(p as any).faction)).toEqual(['raksha','naga']);
+  for(const faction of ['unknown','constructor','yakka']){const damaged=structuredClone(saved);damaged.room.players[0].faction=faction;await writeFile(path,JSON.stringify(damaged));expect(await store.load()).toHaveLength(0);}
+  for(const faction of ['unknown','deva']){const damaged=structuredClone(saved);damaged.room.config.participants[0].faction=faction;await writeFile(path,JSON.stringify(damaged));expect(await store.load()).toHaveLength(0);}
   for(const p of saved.room.players)delete p.faction;for(const p of saved.room.lastState.players)delete p.faction;for(const p of saved.room.config.participants)delete p.faction;for(const p of saved.room.lastState.config.participants)delete p.faction;
   await writeFile(path,JSON.stringify(saved));expect((await store.load())[0].players.every(p=>(p as any).faction===undefined)).toBe(true);
  }finally{error.mockRestore();await rm(dir,{recursive:true,force:true});}

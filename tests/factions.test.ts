@@ -85,11 +85,11 @@ it('does not let aircraft distract zombies from attackable ground targets',()=>{
 });
 
 it('keeps every special unit on the declared faction roster and charges its full unlocked cost',()=>{
- const expected:Record<FactionId,string[]>={anuradhapura:['warElephant','champion'],polonnaruwa:['warElephant'],kandy:['warElephant','musketeer'],chola:['warElephant'],elara:['warElephant'],jaffna:['warElephant'],portuguese:['musketeer','cannon'],dutch:['musketeer','cannon'],british:['musketeer','rifleman','cannon'],ravana:['warElephant','champion','danduMonara']};
+ const expected:Partial<Record<FactionId,string[]>>={anuradhapura:['warElephant','champion'],polonnaruwa:['warElephant'],kandy:['warElephant','musketeer'],chola:['warElephant'],elara:['warElephant'],jaffna:['warElephant'],portuguese:['musketeer','cannon'],dutch:['musketeer','cannon'],british:['musketeer','rifleman','cannon'],ravana:['warElephant','champion','danduMonara']};
  const buildings=['barracks','range','stable','workshop'] as const,specials=['warElephant','champion','musketeer','rifleman','cannon','danduMonara'];
  for(const id of Object.keys(expected) as FactionId[]){
   const s=game(id);rich(s);for(let i=0;i<4;i++)spawn(s,'building','house',0,{x:30+i*3,y:25});
-  const available=buildings.flatMap(b=>factions.factionUnitTypes(s.players[0],b)).filter(u=>specials.includes(u));expect(available.sort()).toEqual(expected[id].sort());
+  const available=buildings.flatMap(b=>factions.factionUnitTypes(s.players[0],b)).filter(u=>specials.includes(u));expect(available.sort()).toEqual(expected[id]!.sort());
   for(const building of buildings){const b=spawn(s,'building',building,0,{x:35,y:35});for(const type of factions.factionUnitTypes(s.players[0],building).filter(u=>specials.includes(u))){const before={...s.players[0].resources},def=factions.unitStats(type,s.players[0]);expect(command(s,{type:'recruit',player:0,building:b.id,unit:type})).toBeNull();expect(b.queue.at(-1)).toMatchObject({unit:type,total:def.seconds,remaining:def.seconds,cost:def.cost});for(const [r,n]of Object.entries(def.cost))expect(s.players[0].resources[r as keyof typeof before]).toBe(before[r as keyof typeof before]-n!);}}
  }
 });

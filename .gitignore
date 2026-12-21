@@ -12,7 +12,7 @@ playwright-report/
 dist-server/
 server-data/
 .env
-.cache/historical/
+.cache/
 __pycache__/
 
 releases/

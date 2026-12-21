@@ -1,3 +1,5 @@
+import {footprintInMap} from './terrain';
+import {active,invokeGift} from './gifts';
 import {airborne,buildingStats,canAttack,factionUnitTypes,populationCost,tradeReturn,unitStats} from './factions';
 import type { Command, Entity, GameState, Position, Resources, Resource, UnitType } from './types';
 import { BUILDINGS, UNITS, AGE_COSTS, wallUpgrade } from './definitions';
@@ -18,6 +20,7 @@ export function affordable(s:GameState,player:number,cost:Partial<Resources>):bo
 export function pay(s:GameState,player:number,cost:Partial<Resources>):boolean {if(!affordable(s,player,cost))return false;for(const[r,n]of Object.entries(cost))s.players[player].resources[r as Resource]-=n!;return true;}
 export function applyCommand(s:GameState,c:Command):string|null {
  const p=s.players[c.player];if(!p?.alive||s.winner!==null)return 'This empire is no longer in the match.';
+ if(c.type==='gift')return invokeGift(s,p);
  if(c.type==='moveBuilding'||c.type==='removeBuilding')return applyBuildingAction(s,c);
  if(c.type==='buildWallLine')return applyWallLine(s,c);
  const owned=(id:number)=>{const e=s.entities[id];return e?.owner===c.player?e:undefined;};
@@ -41,7 +44,7 @@ export function applyCommand(s:GameState,c:Command):string|null {
   const point={x:Math.floor(c.point.x),y:Math.floor(c.point.y)};
   const workers=[...new Set(c.workers)].map(owned).filter((e):e is Entity=>!!e&&e.type==='villager'&&!e.garrisoned);
   if(!workers.length)return 'Select a villager to build.';
-  if(!bounds(s,point)||point.x+d.size>=s.size-1||point.y+d.size>=s.size-1)return 'Choose clear land for this building.';
+  if(!footprintInMap(s.size,point.x,point.y,d.size))return 'Choose clear land for this building.';
   for(let y=point.y;y<point.y+d.size;y++)for(let x=point.x;x<point.x+d.size;x++)if(!s.visible[c.player][y*s.size+x])return 'Scout this land before building.';
   if(!canPlace(s,c.building,point))return 'Choose clear land for this building.';
   const wallPlans=c.building==='palisade'||c.building==='wall'?workers.map(w=>wallWorkerPlan(s,w,[s.nextId])):undefined;
@@ -139,7 +142,7 @@ function dropoff(s:GameState,w:Entity,dt:number,grid:Uint8Array):boolean {
 }
 export function updateEconomy(s:GameState,dt:number,grids:Uint8Array[]):void{
  for(const e of Object.values(s.entities)){
-  if(e.kind==='building'&&e.hp>0&&e.progress===1&&e.queue.length){const q=e.queue[0];if(q.kind==='unit'&&population(s,e.owner)+populationCost(q.unit!)>capacity(s,e.owner))continue;q.remaining-=dt;if(q.remaining>0)continue;
+  if(e.kind==='building'&&e.hp>0&&e.progress===1&&e.queue.length){const q=e.queue[0];if(q.kind==='unit'&&population(s,e.owner)+populationCost(q.unit!)>capacity(s,e.owner))continue;q.remaining-=dt*(q.kind==='unit'&&active(s.players[e.owner],s.tick)==='humans'?2:1);if(q.remaining>0)continue;
    if(q.kind==='unit'){const grid=grids[e.owner];let point:Position|undefined;const n=BUILDINGS[e.type as keyof typeof BUILDINGS].size;for(let r=1;r<=5&&!point;r++){const exits:Position[]=[];for(let dx=-r;dx<=n+r;dx++)for(let dy=-r;dy<=n+r;dy++){if(dx!==-r&&dx!==n+r&&dy!==-r&&dy!==n+r)continue;const x=Math.floor(e.x+dx),y=Math.floor(e.y+dy);if(bounds(s,{x,y})&&!grid[y*s.size+x]&&!Object.values(s.entities).some(v=>(v.kind==='unit'&&!v.garrisoned||v.kind==='resource'&&v.amount>0)&&Math.floor(v.x)===x&&Math.floor(v.y)===y))exits.push({x:x+.5,y:y+.5});}exits.sort((a,b)=>(b.x+b.y)-(a.x+a.y)||Math.abs((a.x-e.x)-(a.y-e.y))-Math.abs((b.x-e.x)-(b.y-e.y)));point=exits[0];}if(!point)continue;const unit=spawn(s,'unit',q.unit as UnitType,e.owner,point);if(unit.type!=='villager')unit.home=point;
     if(e.rally)assignTask(s,unit,unit.type==='villager'&&rallySource(s,e.owner,s.entities[e.rally.target??0])?{kind:'gather',target:e.rally.target}:{kind:'move',point:{...e.rally.point}});
    }else if(q.kind==='wall'){const d=wallUpgrade(e);if(d){const health=e.hp/e.maxHp;e.type='wall';if(d.age===3)e.wallTier=3;e.maxHp=d.hp;e.hp=Math.min(1,health)*d.hp;event(s,e.owner,`${d.name} completed.`,'complete',e);}}

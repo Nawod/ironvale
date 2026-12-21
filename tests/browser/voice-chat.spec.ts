@@ -5,7 +5,7 @@ async function observe(page:Page){await page.addInitScript(()=>{
  navigator.mediaDevices.getUserMedia=async constraints=>{const stream=await media(constraints);root.__voiceStreams.push(stream);return stream;};
  const Native=RTCPeerConnection;root.RTCPeerConnection=class extends Native{constructor(config?:RTCConfiguration){super({...config,iceServers:[]});root.__voiceConnections.push(this);}};
 });}
-async function enter(page:Page,name:string){await observe(page);await page.goto('/');await page.getByRole('button',{name:'Play with Freinds',exact:true}).click();await page.getByLabel('Your name').fill(name);}
+async function enter(page:Page,name:string){await observe(page);await page.goto('/');await page.getByRole('button',{name:'Play with friends',exact:true}).click();await page.getByLabel('Your name').fill(name);}
 async function energy(page:Page){return page.evaluate(async()=>{let total=0;for(const pc of (window as any).__voiceConnections as RTCPeerConnection[])if(pc.connectionState==='connected'){const stats=await pc.getStats();stats.forEach(r=>{if(r.type==='inbound-rtp'&&r.kind==='audio')total+=r.totalAudioEnergy??0;});}return total;});}
 async function live(page:Page){return page.evaluate(()=>(window as any).__voiceConnections.filter((pc:RTCPeerConnection)=>pc.connectionState==='connected').length);}
 async function joined(page:Page,count:number){await expect(page.locator('.voice-count')).toContainText(`${count} connected`,{timeout:25000});await expect.poll(()=>live(page)).toBe(count);}

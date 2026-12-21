@@ -3,7 +3,7 @@ import {snapshot} from '../src/sim/visibility';
 import type {Command,GameState,MatchConfig,Snapshot,MapType,MapSize,FactionId} from '../src/sim/types';
 import type {ClientMessage,RoomSettings,RoomView,ServerMessage,VoiceChannel,VoicePeer} from '../src/net/protocol';
 import {validateTeams} from '../src/sim/teams';
-import {FACTIONS} from '../src/sim/factions';
+import {tribeIds} from '../src/sim/factions';
 export interface Peer {send:(message:ServerMessage)=>void;close:()=>void}
 export interface Participant {id:string;name:string;connectionId?:string;tokenHash:string;ready:boolean;seat:number;team?:number;faction?:FactionId;lastSeq:number;controller:'human'|'ai';disconnectedAt?:number}
 export interface Room extends RoomSettings {code:string;kind:'private'|'public';phase:RoomView['phase'];hostId:string;players:Participant[];createdAt:number;countdownEnds?:number;config?:MatchConfig;driver?:MatchDriver;lastState?:GameState;endedAt?:number;emptySince?:number}
@@ -44,7 +44,7 @@ export class RoomService {
  private free(id:string){return !this.bindings.has(id)&&![...this.queues.values()].some(q=>q.some(p=>p.id===id));}
  private newRoom(kind:Room['kind'],settings:RoomSettings,hostId:string):Room {if(this.rooms.size>=(this.options.maxRooms??32))throw new Error('The server is full. Please try again shortly.');const room:Room={...settings,mapSize:settings.mapSize??'large',code:this.code(),kind,hostId,phase:'lobby',players:[],createdAt:this.now()};this.rooms.set(room.code,room);return room;}
  private nextTeam(room:Room):number{const counts=[0,0];for(const p of room.players)if(p.team===0||p.team===1)counts[p.team]=(counts[p.team]??0)+1;return counts.indexOf(Math.min(...counts));}
- private add(room:Room,id:string,name:string,ready=false,faction:FactionId='anuradhapura'){const token=randomBytes(32).toString('hex'),player:Participant={id,name,connectionId:id,tokenHash:hash(token),ready,seat:room.players.length,team:room.mode==='teams'?this.nextTeam(room):undefined,faction,lastSeq:0,controller:'human'};room.players.push(player);this.bindings.set(id,{room,player});this.send(id,{type:'joined',room:this.view(room),token,playerId:player.seat,lastSeq:0});this.broadcast(room);}
+ private add(room:Room,id:string,name:string,ready=false,faction:FactionId='yakka'){const token=randomBytes(32).toString('hex'),player:Participant={id,name,connectionId:id,tokenHash:hash(token),ready,seat:room.players.length,team:room.mode==='teams'?this.nextTeam(room):undefined,faction,lastSeq:0,controller:'human'};room.players.push(player);this.bindings.set(id,{room,player});this.send(id,{type:'joined',room:this.view(room),token,playerId:player.seat,lastSeq:0});this.broadcast(room);}
  handle(id:string,m:ClientMessage):void {
   if(!this.peers.has(id))return;const now=this.now(),voice=m.type==='voiceState'||m.type==='voiceSignal',rates=voice?this.voiceRate:this.rate,bucket=rates.get(id);if(!bucket||now-bucket.at>=1000)rates.set(id,{at:now,count:1});else if(++bucket.count>(voice?100:40)){this.reject(id,m,voice?'Too many voice requests. Please slow down.':'Too many orders. Please slow down.');return;}
   try{
@@ -77,7 +77,7 @@ export class RoomService {
  private start(room:Room){
   const capacity=room.kind==='private'&&!room.fillAI?room.players.length:room.capacity;
   const participants:NonNullable<MatchConfig['participants']>=room.players.map(p=>({name:p.name,controller:p.controller,team:room.mode==='teams'?p.team:undefined,faction:p.faction}));
-  const factions=Object.keys(FACTIONS) as FactionId[];
+  const factions=tribeIds;
   for(let i=participants.length;i<capacity;i++){let team:number|undefined;if(room.mode==='teams'){const teams=[...new Set(participants.map(p=>p.team!))];if(teams.length<2)teams.push(teams[0]===0?1:0);team=teams.sort((a,b)=>participants.filter(p=>p.team===a).length-participants.filter(p=>p.team===b).length||a-b).find(t=>participants.filter(p=>p.team===t).length<4);if(team===undefined)throw new Error('Every team is full.');}participants.push({name:AI_NAMES[(i-room.players.length)%AI_NAMES.length],controller:'ai',team,faction:factions[i%factions.length]});}
   validateTeams(participants);room.capacity=capacity;
   room.config={opponents:(room.capacity-1) as MatchConfig['opponents'],difficulty:room.difficulty,seed:room.seed,participants,zombies:room.zombies??false,mapType:room.mapType??'lowlands',mapSize:room.mapSize??'large',worldGeneration:2};room.phase='playing';room.countdownEnds=undefined;

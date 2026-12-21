@@ -73,6 +73,20 @@ export function generateBattlefield(size:number,seed:number,mapType:MapType,star
   const cx=size*(.15+rng()*.7),cy=size*(.15+rng()*.7),rx=size*(.025+rng()*.04),ry=rx*(.6+rng()*.7);
   lake(cx,cy,rx,ry,j);
  }
+ // Chains of small village tanks with straight earthen bunds along one bank.
+ // Protected starts and the connectivity pass still apply to every reservoir.
+ if(mapType==='riverlands')for(const start of starts){
+  const dx=Math.sign(size/2-start.x)||1,dy=Math.sign(size/2-start.y)||1;
+  for(let k=0;k<3;k++){
+   const cx=start.x+dx*(20+6*k),cy=start.y+dy*(6+4*k);
+   for(let u=-4;u<=4;u++)for(let v=-3;v<=1;v++){
+    const x=Math.round(cx+u),y=Math.round(cy+dy*v),i=y*size+x;
+    if(x<2||y<2||x>=size-2||y>=size-2||protectedDistance(x+.5,y+.5)<18||isBlockedTerrain(terrain[i])||terrain[i]>=TERRAIN.ford)continue;
+    if(v===1){terrain[i]=TERRAIN.earth;heights[i]=.25;}
+    else if(u*u+v*v*1.6<16){terrain[i]=TERRAIN.water;heights[i]=0;}
+   }
+  }
+ }
  // A shared flat start circle contains the identical opening economy.
  for(let y=0;y<size;y++)for(let x=0;x<size;x++){
   const i=y*size+x,d=protectedDistance(x+.5,y+.5);

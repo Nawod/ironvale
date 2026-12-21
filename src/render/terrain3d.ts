@@ -1,6 +1,6 @@
 import type {Entity,Snapshot} from '../sim/types';
 import {BUILDINGS} from '../sim/definitions';
-import {TERRAIN} from '../sim/terrain';
+import {footprintInMap,TERRAIN} from '../sim/terrain';
 import type {LandscapeFields} from './landscape-surface';
 export interface TerrainRegion {x0:number;y0:number;x1:number;y1:number}
 /** A one-tile halo covers every shoreline/soil neighbor affected by fog changes. */
@@ -13,7 +13,7 @@ export function terrainFogChange(fog:readonly number[]|Uint8Array,previous:Uint8
 
 /** Check scouting before any preview reads terrain or objects in its footprint. */
 export function scoutedFootprint(s:Pick<Snapshot,'size'|'fog'>,x:number,y:number,n:number):boolean{
- if(!Number.isInteger(x)||!Number.isInteger(y)||x<1||y<1||x+n>=s.size-1||y+n>=s.size-1)return false;
+ if(!footprintInMap(s.size,x,y,n))return false;
  for(let row=y;row<y+n;row++)for(let col=x;col<x+n;col++)if(s.fog[row*s.size+col]!==2)return false;
  return true;
 }

@@ -75,6 +75,10 @@ function plantGeometry(kind:LandscapeKind):BufferGeometry{
    const a=j*2.4,cx=Math.cos(a)*.085,cz=Math.sin(a)*.085,r=.075+(j%2)*.025;
    for(let k=1;k<10;k++){const u=(k*.57)+a,v=((k+1)*.57)+a;triangle([cx,.002+j*.003,cz,cx+Math.cos(u)*r,.002+j*.003,cz+Math.sin(u)*r,cx+Math.cos(v)*r,.002+j*.003,cz+Math.sin(v)*r],j%2?0x5b7942:0x728747);}
   }
+  for(let petal=0;petal<8;petal++){
+   const a=petal*Math.PI/4;
+   add(new OctahedronGeometry(.066,0).scale(.55,.84,1).rotateX(-.65).translate(0,.052,.052).rotateY(a),petal%2?0xf698ba:0xffd5e2);
+  }
   add(new OctahedronGeometry(.022,0).scale(1,.55,1).translate(.015,.025,0),0xe4d4a5);
  }else if(kind==='flowers'){
   for(let j=0;j<4;j++){

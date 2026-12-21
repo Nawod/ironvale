@@ -6,11 +6,11 @@ import type { ModelPart } from './models3d';
 export const LANKA_FACTIONS=['anuradhapura','polonnaruwa','kandy','chola','elara','jaffna','portuguese','dutch','british','ravana'] as const;
 export type LankaFaction=typeof LANKA_FACTIONS[number];
 export type Vec=[number,number,number];
-export type Paint='ivory'|'stone'|'tile'|'wood'|'dark'|'gold'|'skin'|'cloth'|'team'|'iron'|'barrel'|'red'|'blue'|'green';
+export type Paint='jade'|'rust'|'aqua'|'lime'|'hide'|'sand'|'teal'|'ivory'|'stone'|'tile'|'wood'|'dark'|'gold'|'skin'|'cloth'|'team'|'iron'|'barrel'|'red'|'blue'|'green';
 type Shape='box'|'sphere'|'cone'|'cylinder'|'ring'|'wing';
 export interface Detail {shape:Shape;paint:Paint;p:Vec;s:Vec;r:Vec}
 interface Template {geometry:BufferGeometry;paint:Paint}
-const colors:Record<Paint,string>={ivory:'#ecdfbf',stone:'#96785c',tile:'#b75a36',wood:'#624122',dark:'#20221d',gold:'#caa84f',skin:'#9e6d43',cloth:'#d8c5a0',team:'#ffffff',iron:'#626969',barrel:'#303b3c',red:'#a52d24',blue:'#263e68',green:'#426644'};
+const colors:Record<Paint,string>={jade:'#155958',rust:'#ad4522',aqua:'#20bebd',lime:'#75a730',hide:'#75422d',sand:'#edc986',teal:'#47ffdf',ivory:'#ecdfbf',stone:'#96785c',tile:'#b75a36',wood:'#624122',dark:'#20221d',gold:'#caa84f',skin:'#9e6d43',cloth:'#d8c5a0',team:'#ffffff',iron:'#626969',barrel:'#303b3c',red:'#a52d24',blue:'#263e68',green:'#426644'};
 
 /** Original equipment/architecture geometry. Compiles ornamental details into one
  * shared batch per material; entity identity never enters the resource cache. */
@@ -43,7 +43,7 @@ export class LankaGeometry {
  }
  private material(paint:Paint,owner:number){
   const key=paint==='team'?`${paint}:${owner}`:paint;let m=this.materials.get(key);if(m)return m;
-  m=new MeshStandardMaterial({name:`Lanka:${key}`,color:new Color(paint==='team'?COLORS[owner]:colors[paint]),roughness:['gold','iron','barrel'].includes(paint)?.46:.85,metalness:['gold','iron','barrel'].includes(paint)?.65:0,side:DoubleSide});m.userData.lankaRole=paint;this.materials.set(key,m);return m;
+  m=new MeshStandardMaterial({name:`Lanka:${key}`,color:new Color(paint==='team'?COLORS[owner]:colors[paint]),roughness:['gold','iron','barrel'].includes(paint)?.46:.85,metalness:['gold','iron','barrel'].includes(paint)?.65:0,side:DoubleSide});if(paint==='teal'){m.emissive.setHex(0x16ffdf);m.emissiveIntensity=1.1;}m.userData.lankaRole=paint;this.materials.set(key,m);return m;
  }
  metrics(){let triangles=0,geometryBytes=0;for(const g of this.geometries){triangles+=(g.index?.count??g.getAttribute('position').count)/3;for(const a of Object.values(g.attributes))geometryBytes+=a.array.byteLength;geometryBytes+=g.index?.array.byteLength??0;}return {geometries:this.geometries.size,materials:this.materials.size,cachedFrames:this.variants.size,triangles,geometryBytes};}
  dispose(){if(this.disposed)return;this.disposed=true;for(const s of Object.values(this.shapes))s.dispose();for(const g of this.geometries)g.dispose();for(const m of this.materials.values())m.dispose();this.geometries.clear();this.materials.clear();this.variants.clear();this.templates.clear();}

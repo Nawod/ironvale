@@ -2,7 +2,7 @@ import {expect,it} from 'vitest';
 import {Box3,Vector3} from 'three';
 import {commandPortrait,lankaPortraitCatalog,portraitCatalog} from '../src/render/portraits';
 import {portraitFraming} from '../src/render/portrait-baker';
-import {FACTIONS} from '../src/sim/factions';
+import {FACTIONS,isTribe} from '../src/sim/factions';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {createElement} from 'react';
 import {EntityPortrait} from '../src/ui/EntityPortrait';
@@ -19,7 +19,7 @@ it('uses faction-prefixed art only for native-covered troops and capital cities,
 it('enumerates exactly 1040 unique bounded faction portraits covering all ten kingdoms and every dynamic default URL',()=>{
  const catalog=lankaPortraitCatalog(),urls=new Set(catalog.map(p=>p.url));expect(catalog.length).toBe(1040);expect(urls.size).toBe(1040);
  expect(catalog.every(p=>p.faction&&Object.hasOwn(FACTIONS,p.faction)&&p.owner>=0&&p.owner<8&&p.age>=1&&p.age<=3)).toBe(true);
- for(const faction of Object.keys(FACTIONS))expect(catalog.filter(p=>p.faction===faction)).toHaveLength(104);
+ for(const faction of Object.keys(FACTIONS).filter(f=>!isTribe(f)))expect(catalog.filter(p=>p.faction===faction)).toHaveLength(104);
  for(const record of portraitCatalog())if(record.url.includes('/lanka-'))expect(urls.has(record.url)).toBe(true);
  expect(catalog.every(p=>p.url.endsWith('.webp')&&!p.url.includes('/../'))).toBe(true);
 });

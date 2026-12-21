@@ -1,8 +1,8 @@
 import {buildingStats} from './factions';
 import type {Command,Entity,GameState,Position,Resource,Resources} from './types';
 import {BUILDINGS} from './definitions';
-import {bounds,buildingSize} from './navigation';
-import {canBuildOnTerrain} from './terrain';
+import {buildingSize} from './navigation';
+import {canBuildOnTerrain,footprintInMap} from './terrain';
 import {validSelection} from './formations';
 import {assignTask,MAX_WORKER_TASKS,pendingTaskCount} from './tasks';
 import {spawn} from './world';
@@ -41,7 +41,7 @@ export function applyWallLine(s:GameState,c:Extract<Command,{type:'buildWallLine
  if(!validSelection(c.workers))return 'Choose a valid villager selection.';
  const workers=[...new Set(c.workers)].map(id=>s.entities[id]).filter((e):e is Entity=>!!e&&e.kind==='unit'&&e.type==='villager'&&e.owner===c.player&&e.hp>0&&!e.garrisoned);
  if(!workers.length)return 'Select a villager to build.';
- if(route.some(t=>!bounds(s,t)||t.x+1>=s.size-1||t.y+1>=s.size-1))return 'Choose clear land within the map for this wall line.';
+ if(route.some(t=>!footprintInMap(s.size,t.x,t.y,1)))return 'Choose clear land within the map for this wall line.';
  // Entire-route visibility precedes all terrain and obstacle reads. An unseen
  // endpoint must never make a visible blocked tile disclose hidden map data.
  if(route.some(t=>!s.visible[c.player][t.y*s.size+t.x]))return 'Scout this land before building.';

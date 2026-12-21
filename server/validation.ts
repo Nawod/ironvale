@@ -3,7 +3,7 @@ import type {ClientMessage,RoomSettings,VoiceSignal} from '../src/net/protocol';
 import {BUILDINGS,UNITS} from '../src/sim/definitions';
 import {wallLineTiles} from '../src/sim/wall-lines';
 import {MAX_RECRUIT_BATCH} from '../src/sim/production';
-import {validFaction} from '../src/sim/factions';
+import {isTribe} from '../src/sim/factions';
 const fail=():never=>{throw new Error('Invalid request. Please check your match settings or reconnect.');};
 function object(v:unknown):Record<string,any>{if(!v||typeof v!=='object'||Array.isArray(v))return fail();return v as Record<string,any>;}
 function integer(v:unknown,min=0,max=Number.MAX_SAFE_INTEGER):number{if(typeof v!=='number'||!Number.isSafeInteger(v)||v<min||v>max)return fail();return v;}
@@ -11,7 +11,7 @@ function bool(v:unknown):boolean{if(typeof v!=='boolean')return fail();return v;
 function name(v:unknown):string{if(typeof v!=='string')return fail();const n=v.trim();if(!n||n.length>32||/[\u0000-\u001f<>]/.test(n))return fail();return n;}
 function code(v:unknown):string{if(typeof v!=='string'||!/^[A-Z2-9]{6}$/.test(v.toUpperCase()))return fail();return v.toUpperCase();}
 function oneOf<T extends string>(v:unknown,values:readonly T[]):T{if(typeof v!=='string'||!values.includes(v as T))return fail();return v as T;}
-function faction(v:unknown){if(!validFaction(v))return fail();return v;}
+function faction(v:unknown){if(!isTribe(v))return fail();return v;}
 function boundedString(v:unknown,max:number,min=0):string{if(typeof v!=='string'||v.length<min||v.length>max)return fail();return v;}
 function voiceSignal(value:unknown):VoiceSignal{
  const m=object(value);
@@ -25,6 +25,7 @@ const ids=(v:unknown):number[]=>{if(!Array.isArray(v)||!v.length||v.length>1000)
 export function validateCommand(value:unknown):Command{
  const m=object(value),player=0;
  switch(m.type){
+  case 'gift':return{type:'gift',player};
   case 'formation':return{type:'formation',player,ids:ids(m.ids),formation:oneOf(m.formation,['line','box','spread'] as const)};
   case 'clearRally':return{type:'clearRally',player,building:integer(m.building,1)};
   case 'rally':return{type:'rally',player,building:integer(m.building,1),point:point(m.point),...(m.target!==undefined?{target:integer(m.target,1)}:{})};

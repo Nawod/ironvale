@@ -16,4 +16,4 @@ onmessage=(e:MessageEvent<SessionMessage>)=>{
   else if(m.type==='save'&&state)postMessage({type:'save',text:encodeSave(state),slot:'manual'});
  }catch(error){postMessage({type:m.type==='command'?'commandResult':'error',error:error instanceof Error?error.message:'The request could not be completed.',...request});}
 };
-setInterval(()=>{if(!state)return;step(state);if(state.tick%4===0)publish();if(state.tick-lastAuto>=1200){lastAuto=state.tick;postMessage({type:'save',text:encodeSave(state),slot:'auto'});}},50);
+setInterval(()=>{if(!state||state.paused||state.winner!==null)return;step(state);if(state.tick%4===0||state.winner!==null)publish();if(state.tick-lastAuto>=1200){lastAuto=state.tick;postMessage({type:'save',text:encodeSave(state),slot:'auto'});}},50);

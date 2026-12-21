@@ -9,7 +9,7 @@ test('online allies choose uneven teams, confirm changes and retain teams after 
  test.skip(info.project.name!=='desktop');test.setTimeout(90000);const contexts=[];
  try{
   const pages=[page];for(let i=0;i<2;i++){const context=await browser.newContext({viewport:{width:1024,height:768}});contexts.push(context);pages.push(await context.newPage());}
-  for(let i=0;i<3;i++){await pages[i].goto('/');await pages[i].getByRole('button',{name:'Play with Freinds',exact:true}).click();await pages[i].getByLabel('Your name').fill(`Team player ${i}`);}
+  for(let i=0;i<3;i++){await pages[i].goto('/');await pages[i].getByRole('button',{name:'Play with friends',exact:true}).click();await pages[i].getByLabel('Your name').fill(`Team player ${i}`);}
   await page.getByRole('button',{name:'Create room',exact:true}).click();await page.getByLabel('Match type',{exact:true}).selectOption('teams');await page.getByRole('button',{name:'Open room',exact:true}).click();const code=await page.getByTestId('room-code').textContent();
   for(const friend of pages.slice(1)){await friend.getByRole('button',{name:'Join room',exact:true}).click();await friend.getByLabel('Room code',{exact:true}).fill(code!);await friend.getByRole('button',{name:'Join friends',exact:true}).click();}
   await page.getByRole('button',{name:'Ready',exact:true}).click();await page.getByLabel('Team for Team player 2',{exact:true}).selectOption('1');await expect(page.getByRole('button',{name:'Ready',exact:true})).toBeVisible();

@@ -1,3 +1,4 @@
+import {artFaction,isTribe} from '../sim/factions';
 import { BUILDINGS } from '../sim/definitions';
 import type { Entity, BuildingType } from '../sim/types';
 import type { ModelPart } from './models3d';
@@ -9,14 +10,15 @@ import { detailBuilder, LankaGeometry, LANKA_FACTIONS, type LankaFaction, type D
 export class LankaArchitecture {
  private bank=new LankaGeometry();
  private disposed=false;
- get(e:Entity,factionId:string|undefined,age=1):ModelPart[]|undefined {
+ get(e:Entity,tribe:string|undefined,age=1):ModelPart[]|undefined {
+  const factionId=artFaction(tribe);
   if(this.disposed||e.kind!=='building'||e.hp<=0||!LANKA_FACTIONS.includes(factionId as LankaFaction)||!Object.hasOwn(BUILDINGS,e.type)||['wall','palisade','gate'].includes(e.type))return;
   const era=Math.max(1,Math.min(3,Math.floor(Number.isFinite(age)?age:1)));
-  return this.bank.get(`${e.type}:${factionId}:${era}`,e.owner,()=>this.build(e.type as BuildingType,factionId as LankaFaction,era));
+  return this.bank.get(`${e.type}:${tribe}:${era}`,e.owner,()=>this.build(e.type as BuildingType,factionId as LankaFaction,era,isTribe(tribe)));
  }
  metrics(){return this.bank.metrics();}
  dispose(){if(this.disposed)return;this.disposed=true;this.bank.dispose();}
- private build(type:BuildingType,faction:LankaFaction,age:number):Detail[]{
+ private build(type:BuildingType,faction:LankaFaction,age:number,mythic:boolean):Detail[]{
   const {parts,add,box,beam}=detailBuilder(),n=BUILDINGS[type].size;
   if(type==='farm'){
    // Low water channels and a city-colored boundary marker remain outside crops.
@@ -29,7 +31,16 @@ export class LankaArchitecture {
   // Owner-color cloth is a narrow, readable strip; stone and roof colors retain
   // their authored identities in allied, enemy and multiplayer cities alike.
   box('team',0,y-.15,z+w*.51,w*.64,.17,.05);
-  if(['portuguese','dutch','british'].includes(faction)){
+  if(mythic){
+   // Timber ridge and a celestial disc on a three-stone cradle.
+   for(const side of [-1,1])beam('wood',[side*w*.54,y,z],[0,y+.36,z],.11);
+   if(major||tower){
+    for(const i of [-1,0,1])box('stone',i*.34,y+.31,z,.17,.78-Math.abs(i)*.2,.19);
+    add('ring','gold',[0,y+.82,z],[1.02,1.02,1.02]);
+    add('ring','team',[0,y+.82,z],[.71,.71,.71]);
+    add('sphere','teal',[0,y+.82,z],[.22,.22,.22]);
+   }
+  }else if(['portuguese','dutch','british'].includes(faction)){
    const pale=faction==='portuguese'?'ivory':'stone';
    // Classical colonnade sits at the sides, never across an existing doorway.
    for(const sign of [-1,1]){

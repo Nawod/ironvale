@@ -1,3 +1,4 @@
+import {artFaction} from '../sim/factions';
 import { TextureLoader } from 'three';
 import type { Entity } from '../sim/types';
 import { COLORS } from '../sim/definitions';
@@ -22,6 +23,7 @@ export class LankaModels {
  error?:string;
  private native:HistoricalModels;
  private original=new LankaGeometry();
+ private inbetweens=new Map<string,import('three').BufferGeometry>();
  private frames=new Map<string,ModelPart[]>();
  private cycles:Record<string,Record<Action,{duration:number;frames:unknown[]}>>={};
  private pending?:Promise<void>;
@@ -65,16 +67,51 @@ export class LankaModels {
  }
  private source(type:string){return type==='champion'?'swordsman':type==='musketeer'||type==='rifleman'?'archer':type;}
  private key(faction:string,type:string,owner:number,variant:number,action:Action,phase:number){return `${faction}:${type}:${owner}:${variant}:${action}:${phase}`;}
- get(e:Entity,factionId:string|undefined,pose:ImportedPoseOptions):ModelPart[]|undefined {
+ get(e:Entity,tribe:string|undefined,pose:ImportedPoseOptions):ModelPart[]|undefined {
+  const factionId=artFaction(tribe);
   if(this.status!=='ready'||e.kind!=='unit'||!LANKA_FACTIONS.includes(factionId as LankaFaction)||!TYPES.includes(e.type as typeof TYPES[number]))return;
   const variant=((e.id%3)+3)%3,owner=Math.max(0,Math.floor(Number.isFinite(e.owner)?e.owner:0))%COLORS.length;
   const action:Action=pose.attacking?'attack':pose.working?'work':pose.moving?'walk':'idle';
   const duration=this.cycles[this.source(e.type)]?.[action]?.duration??1,time=Number.isFinite(pose.time)?pose.time:0;
-  const phase=((time+variant*.073)%duration+duration)%duration/duration,steps=pose.detail==='crowd'?2:8;
-  return this.frames.get(this.key(factionId!,e.type,owner,variant,action,Math.floor(phase*steps)*(8/steps)));
+  const phase=pose.phase??((time+variant*.073)%duration+duration)%duration/duration,steps=pose.detail==='crowd'?2:8;
+  const index=Math.floor(phase*steps)*(8/steps);
+  const frame=this.frames.get(this.key(factionId!,e.type,owner,variant,action,index));
+  if(!frame||pose.phase===undefined||steps===2)return frame;
+  const blend=Math.floor((phase*8-index)*3);
+  if(!blend)return frame;
+  const key=this.key(factionId!,e.type,owner,variant,action,index)+'+'+blend;
+  let result=this.frames.get(key);
+  if(!result){
+   const next=this.frames.get(this.key(factionId!,e.type,owner,variant,action,(index+1)%8))!;
+   result=frame.map((part,i)=>{
+    if(!part.geometry.userData.historicalActor)return part;
+    const a=part.geometry,b=next[i].geometry;
+    const pair=a.uuid+b.uuid+blend;
+    let geometry=this.inbetweens.get(pair);
+    if(!geometry){
+     geometry=a.clone();
+     for(const name of ['position','normal']){
+      const attr=geometry.attributes[name],dest=b.attributes[name];
+      for(let j=0;j<attr.array.length;j++)attr.array[j]+=(dest.array[j]-attr.array[j])*blend/3;
+     }
+     geometry.normalizeNormals();geometry.computeBoundingBox();geometry.computeBoundingSphere();
+     this.inbetweens.set(pair,geometry);
+    }
+    return {...part,geometry};
+   });
+   this.frames.set(key,result);
+  }
+  return result;
  }
- metrics(){const n=this.native.metrics(),o=this.original.metrics();return {status:this.status,geometries:n.geometries+o.geometries,geometryBytes:n.geometryBytes+o.geometryBytes,triangles:n.triangles+o.triangles,materials:n.materials+o.materials,textures:n.textures,cachedFrames:this.frames.size,liveMixers:0};}
- dispose(){if(this.status==='disposed')return;this.status='disposed';this.frames.clear();this.cycles={};this.native.dispose();this.original.dispose();}
+ metrics(){
+  const n=this.native.metrics(),o=this.original.metrics();
+  let bytes=0,triangles=0;
+  for(const g of this.inbetweens.values()){
+   for(const a of Object.values(g.attributes))bytes+=a.array.byteLength;
+   bytes+=g.index?.array.byteLength??0;triangles+=(g.index?.count??0)/3;
+  }
+  return {status:this.status,geometries:n.geometries+o.geometries+this.inbetweens.size,geometryBytes:n.geometryBytes+o.geometryBytes+bytes,triangles:n.triangles+o.triangles+triangles,materials:n.materials+o.materials,textures:n.textures,cachedFrames:this.frames.size,liveMixers:0};}
+ dispose(){if(this.status==='disposed')return;this.status='disposed';this.frames.clear();for(const g of this.inbetweens.values())g.dispose();this.inbetweens.clear();this.cycles={};this.native.dispose();this.original.dispose();}
 
  private equipment(faction:LankaFaction,type:string,variant:number):Detail[]{
   const {parts,add,box,beam}=detailBuilder();
@@ -120,6 +157,17 @@ export class LankaModels {
   }
   // Regional wrap, sash, belts and headwear sit above native tunic/skin art.
   add('ring','team',[0,1.03,0],[.46,.46,.46],[Math.PI/2,0,0]);
+  if(faction==='anuradhapura'){
+   add('sphere','dark',[0,1.83,.086],[.34,.37,.17]);
+   for(const d of [-1,1]){
+    add('sphere','teal',[d*.07,1.86,.17],[.082,.04,.034]);
+    add('cone','ivory',[d*.116,1.75,.19],[.06,.21,.06],[.4,0,-d*.24]);
+    add('cone','gold',[d*.15,2,0],[.085,.32,.085],[0,0,-d*.42]);
+   }
+  }
+  if(faction==='polonnaruwa')for(let i=-2;i<=2;i++)add('sphere','gold',[i*.1,2.11-.035*Math.abs(i),-.08],[.12,.32,.1],[0,0,-i*.26]);
+  if(faction==='jaffna')for(let i=-2;i<=2;i++)add('cone','green',[i*.12,1.55,-.16],[.22,.54,.18],[.2,0,-i*.52]);
+  if(faction==='chola')add('ring','gold',[0,2.06,-.23],[.64,.64,.64]);
   if(colonial){
    const uniform:Paint=faction==='british'?'red':faction==='dutch'?'blue':'ivory';
    box(uniform,0,1.34,-.05,.45,.46,.23);box('cloth',0,1.35,.08,.36,.07,.035,[0,0,.63]);box('cloth',0,1.35,.085,.36,.07,.035,[0,0,-.63]);

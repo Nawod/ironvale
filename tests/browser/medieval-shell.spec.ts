@@ -13,18 +13,18 @@ async function contained(page:Page,selector:string){
 test('matching menu and pop-ups keep navigation and larger text usable in both orientations',async({page},info)=>{
  test.setTimeout(90000);const sizes=info.project.name==='phone'?[{width:390,height:844},{width:844,height:390}]:info.project.name==='tablet'?[{width:768,height:1024},{width:1024,height:768}]:[{width:1440,height:900}];
  for(const size of sizes){
-  await page.setViewportSize(size);await page.goto('/');await reachable(page.getByRole('button',{name:'Begin your reign',exact:true}));await contained(page,'.menu-panel,.menu-identity');
+  await page.setViewportSize(size);await page.goto('/');await reachable(page.getByRole('button',{name:'Begin your reign',exact:true}));await contained(page,'.seal-home');
   await page.screenshot({path:`test-results/${info.project.name}-${size.width}-medieval-main-menu.png`});
   await page.getByRole('button',{name:'Settings',exact:true}).click();await reachable(page.getByLabel('Interface text size',{exact:true}));await page.getByLabel('Interface text size',{exact:true}).selectOption('large');await reachable(page.getByRole('button',{name:'Test sound',exact:true}));await contained(page,'.modal');
   await page.screenshot({path:`test-results/${info.project.name}-${size.width}-medieval-settings.png`});await page.getByRole('button',{name:'Return to the main menu',exact:true}).click();
-  await page.getByRole('button',{name:'How to play',exact:true}).click();await contained(page,'.modal');await page.locator('.help-modal dd').last().scrollIntoViewIfNeeded();await expect(page.locator('.help-modal dd').last()).toBeInViewport();await reachable(page.getByRole('button',{name:'Close help',exact:true}));await page.getByRole('button',{name:'Close help',exact:true}).click();
-  await page.getByRole('button',{name:'Begin your reign',exact:true}).click();await page.getByRole('button',{name:'Pause match',exact:true}).click();const menu=page.getByRole('dialog',{name:'Game menu',exact:true});await reachable(menu.getByRole('button',{name:'Save match',exact:true}));await reachable(menu.getByRole('button',{name:'Main menu',exact:true}));await contained(page,'.modal');
+  await page.getByRole('button',{name:'How to play',exact:true}).click();await expect(page.locator('.field-guide')).toBeVisible();await reachable(page.locator('.guide-marker'));await page.locator('.guide-marker').click();await expect(page.locator('.guide-focus')).toBeVisible();
+  await page.getByRole('button',{name:'Pause match',exact:true}).click();const menu=page.getByRole('dialog',{name:'Game menu',exact:true});await reachable(menu.getByRole('button',{name:'Save match',exact:true}));await reachable(menu.getByRole('button',{name:'Main menu',exact:true}));await contained(page,'.modal');
   await page.screenshot({path:`test-results/${info.project.name}-${size.width}-medieval-game-menu.png`});await menu.getByRole('button',{name:'Resume match',exact:true}).click();await expect(menu).toHaveCount(0);
  }
 });
 
 test('eight-player team lobby keeps city portraits, long names, team and voice controls reachable',async({page},info)=>{
- test.setTimeout(90000);await page.goto('/');await page.getByRole('button',{name:'Play with Freinds',exact:true}).click();await page.getByLabel('Your name').fill('Commander of the Northern Marches');await page.getByRole('button',{name:'Create room',exact:true}).click();await page.getByLabel('Match type',{exact:true}).selectOption('teams');await page.getByRole('button',{name:'Open room',exact:true}).click();const code=(await page.getByTestId('room-code').textContent())!;
+ test.setTimeout(90000);await page.goto('/');await page.getByRole('button',{name:'Play with friends',exact:true}).click();await page.getByLabel('Your name').fill('Commander of the Northern Marches');await page.getByRole('button',{name:'Create room',exact:true}).click();await page.getByLabel('Match type',{exact:true}).selectOption('teams');await page.getByRole('button',{name:'Open room',exact:true}).click();const code=(await page.getByTestId('room-code').textContent())!;
  try{
   // Real protocol guests exercise an eight-seat roster without seven extra 3D views.
   await page.evaluate(async code=>{

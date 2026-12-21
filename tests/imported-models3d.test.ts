@@ -183,6 +183,17 @@ describe('imported shared pose models', () => {
   }
  });
 
+ it('shares task frames across workers and bounds lazy pose baking at both detail levels',()=>{
+  for(const detail of ['full','crowd'] as const)for(const job of ['chop','mine','hunt','farm','build','repair','pick'] as const){
+   const options={...idle,working:true,phase:.5,detail,job};
+   const frame=models.get(entity('villager'),options)!;
+   expect(frame.length).toBeGreaterThan(1);
+   expect(models.get(entity('villager',4),options)).toBe(frame);
+   expect(models.get(entity('villager'),{...options,phase:0})).not.toBe(frame);
+   for(const part of frame)expect(Array.from(part.geometry.getAttribute('position').array).every(Number.isFinite)).toBe(true);
+  }
+ });
+
  it('owns and disposes each geometry and material once, with no stale access', () => {
   const parts = models.get(entity('villager'), idle)!;
   const mounted = models.get(entity('heavyCavalry'), { ...idle, moving: true })!;
