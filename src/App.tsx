@@ -1,4 +1,5 @@
-import {SealMark,StockIcon} from './ui/RoyalArt';
+import {Dynasty,Lotus} from './ui/Dynasty';
+import {StockIcon} from './ui/RoyalArt';
 import {FieldGuide} from './ui/FieldGuide';
 import {workerStatus} from './ui/worker-status';
 import type {Cue} from './tribal-audio';
@@ -69,6 +70,7 @@ function Emblem(){return <svg viewBox="0 0 56 64" className="emblem" aria-hidden
 
 export default function App(){
 
+ const [cityView,setCityView]=useState(false);
  const [configure,setConfigure]=useState(false);
  const [faction,setFaction]=useState<FactionId>('yakka');
  const [screen,setScreen]=useState<'menu'|'game'>('menu'),[s,setSnapshot]=useState<Snapshot>(),[opponents,setOpponents]=useState<MatchConfig['opponents']>(1),[difficulty,setDifficulty]=useState<Difficulty>('normal'),[tutorial,setTutorial]=useState(false),[zombies,setZombies]=useState(false),[mapType,setMapType]=useState<MapType>('riverlands'),[mapSize,setMapSize]=useState<MapSize>('large'),[seed,setSeed]=useState(freshSeed),[seedChosen,setSeedChosen]=useState(false),[selection,setSelection]=useState<number[]>([]),[mode,setMode]=useState(''),[placement,setPlacement]=useState<BuildingType>(),[toast,setToast]=useState(''),[settings,setSettings]=useState(false),[guideOpen,setGuideOpen]=useState(false),[collapsed,setCollapsed]=useState(false),[commandsOpen,setCommandsOpen]=useState(false),[overlay,setOverlay]=useState<'map'|'status'|'tutorial'|'voice'|'camera'|'economy'|null>(null),[saves,setSaves]=useState<{manual?:string;auto?:string}>({}),[music,setMusic]=useState(.3),[effects,setEffects]=useState(.65);
@@ -216,18 +218,22 @@ export default function App(){
 
   {screen==='menu'?<>
 
-   <section onKeyDown={e=>{if(e.key==="Escape"&&configure){setConfigure(false);document.querySelector<HTMLElement>(".configure")?.focus();}}} className="seal-home" data-setup={configure} aria-label="Campaign setup" inert={onlineOpen||settings} aria-hidden={onlineOpen||settings}>
+   <section onKeyDown={e=>{if(e.key==="Escape"&&cityView)setCityView(false);else if(e.key==="Escape"&&configure){setConfigure(false);document.querySelector<HTMLElement>(".configure")?.focus();}}} className="seal-home" data-city={cityView} data-setup={configure} aria-label="Campaign setup" inert={onlineOpen||settings} aria-hidden={onlineOpen||settings}>
     <HomeScene faction={faction}/>
+    {!configure&&<>
+     {!cityView&&<Dynasty faction={faction}/>}
+     <button className="city-view" onClick={()=>setCityView(!cityView)}>{cityView?<><RotateCcw/>Return to menu</>:<><Castle/>View city</>}</button>
+    </>}
     <div className="home-column">
-     <header className="home-title"><p lang="si">ලංකා රාජධානිය</p><h1><span>Kingdom</span> <em>Lanka</em></h1></header>
+     <header className="home-title"><p lang="si">ලංකා රාජධානිය</p><h1><span>Kingdom</span> <em>Lanka</em></h1><Lotus/></header>
      <nav className="home-menu" aria-label="Main menu">
-      <button className="solo" aria-label="Begin your reign" onClick={()=>start()}><span>Begin your reign<small>{MAPS[mapType].name}, {opponents} {difficulty} {opponents===1?'rival':'rivals'}{zombies?', Mara raids':''}</small></span><ChevronRight/></button>
-      {saves.manual&&<button onClick={()=>void load('manual')}>Load saved match</button>}
-      {saves.auto&&<button onClick={()=>void load('auto')}>Load autosave</button>}
-      <button className="configure" aria-expanded={configure} onClick={()=>{setConfigure(!configure);if(!configure)requestAnimationFrame(()=>document.querySelector<HTMLElement>('.seal-options input:checked')?.focus());}}>Match setup</button>
-      <button aria-label="Play with friends" onClick={()=>setOnlineOpen(true)}><span>Play with friends<small>Online, 2 to 8 players</small></span></button>
+      <button className="solo" aria-label="Begin your reign" onClick={()=>start()}><Swords/><span>Begin your reign<small>{MAPS[mapType].name}, {opponents} {difficulty} {opponents===1?'rival':'rivals'}{zombies?', Mara raids':''}</small></span><ChevronRight/></button>
+      {saves.manual&&<button onClick={()=>void load('manual')}><Save/>Load saved match</button>}
+      {saves.auto&&<button onClick={()=>void load('auto')}><RotateCcw/>Load autosave</button>}
+      <button className="configure" aria-expanded={configure} onClick={()=>{setConfigure(!configure);if(!configure)requestAnimationFrame(()=>document.querySelector<HTMLElement>('.seal-options input:checked')?.focus());}}><Map/>Match setup</button>
+      <button aria-label="Play with friends" onClick={()=>setOnlineOpen(true)}><Users/><span>Play with friends<small>Online, 2 to 8 players</small></span></button>
       <hr/>
-      <div className="home-links"><button onClick={()=>start(true)}>How to play</button><button onClick={()=>setSettings(true)}>Settings</button></div>
+      <div className="home-links"><button onClick={()=>start(true)}><HelpCircle/>How to play</button><button onClick={()=>setSettings(true)}><Settings/>Settings</button></div>
      </nav>
      <p className="home-note">Six tribes, one island. Matches save on this device.</p>
     </div>
@@ -259,7 +265,7 @@ export default function App(){
    {gift&&<button className="gift-cast" aria-label={gift.name+' · '+giftStatus} aria-pressed={activeSeconds>0} title={gift.effect+' for 20 seconds · recharges in 120 seconds'} onClick={()=>{
     if(commander?.age===1||cooldown>0){notify(gift.name+' · '+gift.effect+' for 20s. '+(commander?.age===1?'Unlock at Town.':activeSeconds>0?'Active.':'Recharging.'));return;}
     issue({type:'gift'});
-   }}><SealMark/><b>{gift.name}</b><small>{commander?.age===1?'At Town':giftStatus}</small></button>}
+   }}><FactionCrest faction={commander?.faction}/><b>{gift.name}</b><small>{commander?.age===1?'At Town':giftStatus}</small></button>}
    <div className="quick-tools"><button aria-label="Idle villagers" title="Select idle villagers" onClick={selectIdle}><Users size={18}/><small>Idle</small><span>{s.entities.filter(e=>e.owner===pid&&e.type==='villager'&&e.order.kind==='idle').length}</span></button><button aria-label="Select all army" title="Select your army" onClick={()=>select(s.entities.filter(e=>e.owner===pid&&e.kind==='unit'&&e.type!=='villager'&&!workboat(e)&&!e.garrisoned).map(e=>e.id))}><Swords size={18}/><small>Army</small><span>{s.entities.filter(e=>e.owner===pid&&e.kind==='unit'&&e.type!=='villager'&&!workboat(e)&&!e.garrisoned).length}</span></button><button className="map-toggle" aria-label={overlay==='map'?'Hide minimap':'Show minimap'} aria-expanded={overlay==='map'} onClick={()=>openOverlay('map')}><Map size={18}/></button><button aria-label="Realm status" title="Realm status" aria-expanded={overlay==='status'} onClick={()=>openOverlay('status')}><Castle size={18}/></button><button aria-label="Economy overview" title="Economy overview" aria-expanded={overlay==='economy'} onClick={()=>openOverlay('economy')}><Coins size={18}/></button></div>
 
    {overlay==='economy'&&<EconomyPanel snapshot={s} select={ids=>{select(ids);const worker=s.entities.find(e=>e.id===ids[0]);if(worker)center(worker);}} onClose={()=>setOverlay(null)}/>}

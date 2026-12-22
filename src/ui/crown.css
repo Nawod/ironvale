@@ -1,0 +1,188 @@
+/* Moonstone court */
+.app {
+ --soot:#080e12;--soot-2:#101d22;--soot-3:#203136;--ivory:#fff2d5;--ash:#cec6b3;
+ --turmeric:#ecc47c;--lacquer:#8d291a;--lacquer-deep:#481710;--line:#82633b;
+ --bronze:linear-gradient(105deg,#80552a,#ffe7a4 19%,#99713d 43%,#f9d688 72%,#704628);
+ --steel:linear-gradient(165deg,#26373b,#101c21 53%,#0a1116);
+ --ruby:linear-gradient(105deg,#631408,#ac361f 38%,#731a0d 86%,#491209);
+ --petals:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='8'%3E%3Cpath stroke='%23bc9257' fill='%230e1518' d='M0 0H48V4H30L24 7L18 4H0'/%3E%3Cpath fill='%23f6d898' d='M20 2L24 5L28 2Z'/%3E%3C/svg%3E");
+}
+.seal-home{grid-template-columns:clamp(350px,37vw,620px) 1fr;isolation:isolate}
+.home-scene{height:100%;z-index:-2}
+.seal-home:not([data-city=true]) .home-scene img{filter:saturate(.76) brightness(.82)}
+.seal-home:not([data-city=true]) .home-scene:after{
+ content:'';position:absolute;inset:0;
+ background:linear-gradient(90deg,#060d11 1%,#071216ed 21%,#08161b66 57%,#08111599),linear-gradient(0deg,#060c10 0%,#08161bcc 24%,transparent 60%,#110c0655);
+}
+.seal-home[data-city=true] :is(.home-column,.war-council,.home-scene:after){display:none}
+.app .city-view{position:absolute;right:2vw;top:max(18px,env(safe-area-inset-top));z-index:3;min-height:44px;display:flex;align-items:center;gap:9px;padding:10px 16px;background:#070e12ce;border:1px solid #cfac6888;color:var(--ivory);font:600 15px var(--body);box-shadow:0 3px 12px #0004}
+.city-view svg{width:18px;height:18px;color:var(--gold)}
+.app .city-view:hover{border-color:var(--gold);background:var(--soot-3)}
+.dynasty{pointer-events:none;position:absolute;z-index:-1;top:0;right:3vw;width:min(59vw,86dvh);aspect-ratio:1}
+.dynasty svg{position:absolute;width:96%;left:2%;top:2%;color:#ffc16c;opacity:.68;mask-image:linear-gradient(black 44%,transparent 77%);filter:drop-shadow(0 0 6px #ff7b13)}
+.dynasty-hero,.war-council .dynasty-portrait{background-position:50% 24%;background-size:cover;background-repeat:no-repeat}
+.dynasty-hero{position:absolute;inset:0;mask-image:radial-gradient(ellipse 51% 65% at 50% 34%,black 48%,transparent 96%),linear-gradient(transparent,black 7%,black 48%,transparent 89%);mask-composite:intersect;animation:scene-in .48s ease-out both}
+.embers{position:absolute;inset:0;overflow:hidden}
+.embers i{position:absolute;width:2px;height:3px;background:#ffe8a0;box-shadow:0 0 6px 2px #ed7e20;animation:embers 5s linear infinite}
+@keyframes embers{0%,100%{opacity:0}35%{opacity:.85}100%{transform:translate(48px,-215px)}}
+.home-column{background:none;padding:6dvh 1vw 4dvh 5vw;gap:1.8vh}
+.home-column:after{display:none}
+.home-title{text-align:center;filter:drop-shadow(0 4px 4px #000)}
+.home-title p{color:#f2c381;margin:0 0 1.5vh;font-weight:800}
+.home-title h1{font-size:min(5.8vw,10vh,96px);font-weight:800}
+.home-title h1 :is(span,em),.war-council .gift-heading b{
+ display:block;background:linear-gradient(#fff5d8 18%,#f6d291 46%,#d09a51 66%,#ffedbc 90%);background-clip:text;color:transparent;text-shadow:none;
+}
+.home-title h1 span{letter-spacing:.28em;padding-left:.28em;font-size:.59em}
+.home-title h1 em{font-size:1.52em;line-height:.88;letter-spacing:.025em}
+.lotus{display:block;margin:auto;width:91%;color:var(--gold)}
+.home-menu{gap:4px}
+.app .home-menu button{font:700 clamp(21px,1.86vw,30px)/1 var(--display);gap:15px;padding:9px 6%;text-shadow:0 2px 3px #000c;transition:background .18s,filter .18s}
+.app .home-menu button svg:first-child{margin:0;color:var(--gold);stroke-width:1.6;width:23px}
+.app .home-menu button small{font-size:15px;line-height:1.22;margin-top:3px}
+.app .home-menu button:not(.solo):is(:hover,:focus-visible),.app .home-menu .configure[aria-expanded=true]{padding-left:6%;background:linear-gradient(90deg,#a377334f,transparent);box-shadow:inset 2px 0 var(--gold)}
+.app .home-menu .solo{
+ font-size:clamp(25px,2.12vw,36px);margin-bottom:6px;padding:13px 6%;background:var(--ruby);border:1px solid #eabc74;
+ box-shadow:inset 0 0 0 3px #421008,inset 0 0 0 4px #e4aa5eaa,inset 0 0 18px #ff8d4066,0 8px 28px #0008;
+}
+.app .home-menu .solo:before,.app .home-menu .solo:after{content:'';position:absolute;width:9px;height:9px;background:var(--bronze);transform:rotate(45deg);left:-5px}
+.app .home-menu .solo:after{left:auto;right:-5px}
+.app .home-menu .solo svg:first-child{width:31px;height:31px}
+.app .home-menu .solo:hover{filter:brightness(1.22)}
+.app .home-menu button[aria-label="Play with friends"]{background:linear-gradient(90deg,#204448c7,#19313844);border-block:1px solid #b3925144}
+.home-menu hr{background:linear-gradient(90deg,var(--line),transparent);margin:6px 0}
+.home-links{grid-template-columns:1.2fr 1fr}
+.app .home-links button{font-size:20px;gap:10px}
+.home-note{text-align:center;color:#a5afab}
+.war-council .tribes{padding:0 4vw 4vh;background:none}
+.war-council .gift{min-height:0;max-width:none;gap:5px;background:radial-gradient(ellipse closest-side,#071117dc,transparent);text-shadow:0 2px 5px #000,0 1px 3px #000}
+.war-council .gift-heading b{font-size:clamp(40px,4.5vw,80px);line-height:.98;filter:drop-shadow(0 2px 4px #000)}
+.war-council .gift-heading small{color:var(--gold);text-transform:uppercase;font:600 14px var(--body);letter-spacing:.17em}
+.war-council .gift li:before{content:'◆';font-size:.65em;margin-right:8px;color:var(--gold)}
+.war-council .tribe-row{max-width:none;gap:clamp(6px,1vw,16px);margin-top:2.6vh}
+.dynasty-portrait{display:none}
+.app .war-council .tribe-row button{
+ display:flex;align-items:center;justify-content:end;flex-direction:column;isolation:isolate;
+ height:clamp(90px,min(11vw,16vh),180px);font:700 clamp(16px,1.55vw,26px)/1 var(--display);padding:0 0 7px;
+ background:#091114;border:1px solid #b3965e99;box-shadow:0 5px 16px #0008;color:#e1d9c9;text-shadow:0 2px 4px black;
+}
+.war-council .dynasty-portrait{display:block;position:absolute;inset:2px;z-index:-1;filter:saturate(.54) brightness(.75);mask-image:linear-gradient(#000 48%,transparent 95%);transition:filter .2s}
+.war-council .tribe-row button .tribe-emblem{position:absolute;top:-8px;right:-5px;width:26%;filter:drop-shadow(0 2px 2px #000)}
+.app .war-council .tribe-row button[aria-pressed=true]{border-color:#ffe09f;box-shadow:0 0 0 2px #885d2f,0 0 21px #e8973c66,inset 0 -3px #e7b869;color:#ffdc96;background:#47230d}
+.app .war-council .tribe-row button[aria-pressed=true] .tribe-emblem{transform:none}
+.app .war-council .tribe-row button:is(:hover,[aria-pressed=true],:focus-visible) i{filter:none}
+.seal-home[data-setup=true] .war-council{background:#07111588}
+
+@media(orientation:portrait),(max-width:700px) and (min-height:561px){
+ .home-title{width:48%;padding:8vh 0 0 3vw;background:none;min-height:32vh;box-sizing:border-box}
+ .home-title p{font-size:clamp(13px,3vw,22px)}
+ .home-title h1{font-size:8vw}
+ .dynasty{width:min(80vw,55vh);top:4vh;right:-11vw}
+ .seal-home{overflow-x:hidden}
+ .seal-home:not([data-city=true]) .home-scene:after{background:linear-gradient(0deg,var(--soot) 51%,transparent 85%),linear-gradient(90deg,#081115cf,transparent)}
+ .app .city-view{top:max(10px,env(safe-area-inset-top));padding:8px 10px;font-size:14px}
+ .war-council .tribes{padding:0 4vw 8px}
+ .war-council .gift{padding:0;font-size:15px;gap:2px}
+ .war-council .gift-heading small{font-size:12px;letter-spacing:.08em}
+ .war-council .tribe-row{margin-top:15px}
+ .app .war-council .tribe-row button{height:min(17vw,12vh);font-size:clamp(12px,3.2vw,18px);padding-bottom:4px}
+ .war-council .tribe-row button .tribe-emblem{top:-5px;right:-3px;width:33%}
+ .home-menu{padding-inline:5vw;gap:1px}
+ .app .home-menu button{padding-block:6px}
+ .app .home-menu .solo{padding-block:10px;margin-bottom:2px}
+ .app .home-links button{font-size:18px;gap:6px}
+ .home-menu hr{margin:2px 0}
+ .home-note{font-size:12px;padding-inline:6px}
+ .seal-home[data-setup=true] .home-title{min-height:0;padding:8px 0;width:100%}
+ .seal-home[data-setup=true] .home-title :is(p,.lotus){display:none}
+ .seal-home[data-setup=true] .home-title h1 :is(span,em){display:inline;font-size:1em;letter-spacing:.04em;padding:0}
+}
+@media(max-height:560px) and (orientation:landscape){
+ .seal-home{grid-template-columns:minmax(238px,37vw) 1fr}
+ .home-column{padding:3vh 0 2vh max(3vw,env(safe-area-inset-left));gap:1vh}
+ .home-title h1 :is(span,em){display:inline;font-size:.76em;letter-spacing:0;padding:0}
+ .lotus{width:58%}
+ .app .home-menu button{font-size:18px;gap:9px;padding-block:4px;min-height:44px}
+ .app .home-menu .solo{min-height:54px;margin:0;font-size:20px}
+ .app .home-menu button small{font-size:13px;margin:0}
+ .app .home-links button{font-size:16px;gap:4px}
+ .app .city-view{top:8px;padding:8px;font-size:14px}
+ .dynasty{right:10vw}
+ .war-council .tribes{padding:0 3vw 3vh 4vw}
+ .war-council .gift{font-size:14px;line-height:1.22;gap:2px}
+ .war-council .gift-heading b{font-size:29px}
+ .war-council .gift-heading small{font-size:11px;letter-spacing:.08em}
+ .war-council .tribe-row{margin-top:11px}
+ .app .war-council .tribe-row button{height:min(18vh,9vw);font-size:14px;padding:0 0 3px}
+}
+@media(prefers-reduced-motion:reduce){
+ .dynasty-hero,.embers i{animation:none}
+ .embers{display:none}
+}
+
+/* Field command */
+.app.game-screen{--hud-panel:#0a1419f7;--hud-edge:#91754c}
+.app.game-screen :is(.hud,.quick-tools,.command-deck,.camera-controls,.field-guide,.wall-plan-tray,.gift-cast,.order-banner),
+.app.game-screen[data-hud-compact=true] .minimap-shell,.app .seal-options,.app.app :is(.modal,.online-panel){
+ background:radial-gradient(ellipse at top,#31434a55,transparent 72%),var(--steel);
+ border-color:#b08b52;box-shadow:inset 0 0 0 1px #927344,inset 0 0 0 3px #071116,0 5px 15px #0008;
+}
+.app.game-screen .hud{background:#121d22 linear-gradient(0deg,#090f13,#1b292f 95%,#2c3e43);box-shadow:inset 0 -1px #f8d687,0 3px 14px #0009}
+.app.game-screen .hud:after,.app.game-screen[data-has-selection=true] .command-deck:before{background:var(--petals) center top/48px 8px repeat-x;pointer-events:none}
+.app.game-screen .hud-brand .seal-face{filter:drop-shadow(0 1px 4px black)}
+.app.game-screen :is(.realm-identity b,.selection-panel h2){color:#ffda95;text-shadow:0 2px 3px black}
+.app.game-screen .resource>svg{filter:drop-shadow(0 2px 3px #000)}
+.app.game-screen[data-hud-compact=false] .resource{background:linear-gradient(transparent,#cea66c77,transparent) 0 center/1px 90% no-repeat}
+.app.game-screen .resource .hands[data-none=true]{color:#afa693}
+.app.game-screen :is(.quick-tools,.hud-tools,.camera-controls) button:enabled:hover{background:#e4bf7024;color:#fff2cc}
+.app.game-screen .gift-cast{background:radial-gradient(ellipse at top,#36515a,#0b191e 80%);border-bottom:2px solid #b7945c}
+.app.game-screen .gift-cast .tribe-emblem{filter:drop-shadow(0 0 4px #ffb63566)}
+.app.game-screen .gift-cast[aria-pressed=true]{background:linear-gradient(#14757b,#083438);box-shadow:0 0 12px #48edeca6,inset 0 0 0 1px #f5d99c}
+.app.game-screen[data-hud-compact=false] .minimap-shell:before{background:var(--bronze);inset:-7px}
+.app.game-screen[data-hud-compact=false] .minimap-shell:after{background:linear-gradient(135deg,#100e0c,#594022,#050d11);inset:-4px}
+.app.game-screen[data-hud-compact=false] .command-deck:not(.collapsed) .selection-panel>.entity-portrait,
+.app.game-screen .selection-panel>.entity-portrait{
+ background:radial-gradient(ellipse at 50% 68%,#947447,#2c4142 50%,#071417 85%);
+ border:2px solid #b69357;border-image:var(--bronze) 1;box-shadow:inset 0 0 0 2px #10161b,inset 0 0 0 3px #b9995e66,0 3px 8px #000a
+}
+.app.game-screen .selection-health::-webkit-meter-bar{background:#0a1113;box-shadow:inset 0 0 0 1px #a78954}
+.app.game-screen .selection-health::-webkit-meter-optimum-value{background:linear-gradient(#c3eda5,#59b585 40%,#23755c)}
+.app.game-screen :is(.actions-panel,.command-tabs){border-color:#a2885359}
+.app.game-screen .command-tabs button[aria-selected=true]{background:var(--ruby);box-shadow:inset 0 -3px var(--gold),inset 0 1px #ffcf8055}
+.app.game-screen .command-deck :is(.asset-button,.order-buttons button,.management-buttons button,.command-toggle){
+ background:#16252b linear-gradient(165deg,#304147,#16252b 80%);border:1px solid #af956166;box-shadow:inset 0 1px #ffffff14,0 2px 3px #0005;text-shadow:0 1px 3px black;
+}
+.app.game-screen .command-deck .asset-button:disabled{background:#0c161bbb;color:#aca9a0;border-color:#74776944}
+.app.game-screen .asset-button:disabled kbd{color:#b1a896}
+.app.game-screen .command-deck :is(.asset-button,.order-buttons button,.management-buttons button,.command-toggle):enabled:hover{background:linear-gradient(#5a523a,#29271c);border-color:var(--gold)}
+.app.game-screen .command-deck :is(.asset-button,.order-buttons button).active{background:var(--ruby);border-color:var(--gold)}
+.app.game-screen .asset-button kbd{background:#080f12;color:#e9c783;box-shadow:0 0 0 1px #a8864c70}
+.app.game-screen[data-hud-compact=false] .building-buttons .asset-button:enabled>.entity-portrait{filter:brightness(1.26) drop-shadow(0 2px 2px #0009)}
+.app.app :is(.modal,.online-panel) button:not(.begin):not(.setup-start):not(.tribe-row button){border-color:#b394554d;background:var(--steel)}
+.app.app :is(.modal,.online-panel) button:not(.begin):not(.setup-start):not(.tribe-row button):enabled:hover{background:#35454a}
+
+.app.game-screen .command-deck :is(.queue,select,.asset-button>.entity-portrait){background-color:#0d191d;border-color:#a98b57}
+.app.game-screen .command-deck .queue{background:var(--steel)}
+.app.game-screen .queue progress::-webkit-progress-bar{background:#050d12}
+.app.game-screen .queue progress::-webkit-progress-value{background:var(--bronze)}
+@media(forced-colors:active){
+ .home-title h1 :is(span,em),.war-council .gift-heading b{color:CanvasText}
+}
+/* Sculpted tribe insignia */
+.app img.tribe-emblem{object-fit:contain;filter:drop-shadow(0 2px 2px #000b)}
+.app .war-council .tribe-row button .tribe-emblem{width:clamp(24px,34%,46px);top:-10px;right:-5px;filter:drop-shadow(0 2px 3px #000)}
+.app .war-council .tribe-row button[aria-pressed=false]:not(:hover) .tribe-emblem{filter:drop-shadow(0 2px 3px #000) saturate(.84)}
+.ruler-crest{display:none}
+.war-council .gift-heading .ruler-crest{display:block;width:clamp(46px,4.6vw,82px);align-self:center}
+@media(max-width:700px),(max-height:560px){
+ .war-council .gift-heading .ruler-crest{width:35px}
+ .war-council .gift-heading{gap:8px}
+ .app .war-council .tribe-row button .tribe-emblem{width:clamp(19px,37%,30px);top:-6px;right:-3px}
+}
+/* Keep the full height of the vertical teaser portrait within the square halo. */
+.dynasty[data-tribe=yakka] .dynasty-hero{
+ background-size:auto 100%;
+ background-position:center;
+ mask-image:radial-gradient(ellipse 36% 62% at 50% 36%,black 52%,transparent 97%),linear-gradient(transparent,black 6%,black 57%,transparent 92%);
+}
+.war-council .dynasty-portrait[data-tribe=yakka]{background-position:50% 42%}

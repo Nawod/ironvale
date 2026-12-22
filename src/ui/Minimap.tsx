@@ -20,6 +20,18 @@ export function Minimap({snapshot:s,center,viewport}:{snapshot:Snapshot;center:(
   c.strokeStyle='#c6ae7530';c.lineWidth=.5;c.beginPath();
   for(let i=20;i<160;i+=20){c.moveTo(i,0);c.lineTo(i,160);c.moveTo(0,i);c.lineTo(160,i);}
   c.stroke();
+  // A compass rose under the markers, aligned to the chart axes.
+  c.save();c.translate(80,80);c.strokeStyle='#eac88455';c.fillStyle='#d6af652b';
+  for(const r of [12,30,34]){
+   c.beginPath();c.arc(0,0,r,0,Math.PI*2);c.stroke();
+  }
+  for(let i=0;i<8;i++){
+   const tip=i%2?-28:-42;
+   c.beginPath();c.moveTo(0,tip);c.lineTo(5,-8);c.lineTo(0,-4);c.lineTo(-5,-8);c.closePath();c.stroke();
+   c.beginPath();c.moveTo(0,tip);c.lineTo(5,-8);c.lineTo(0,-4);c.fill();
+   c.rotate(Math.PI/4);
+  }
+  c.restore();
   for(const e of s.entities){
    if(e.owner>=0){const size=e.type==='capital'?5:e.kind==='building'?3:2;c.fillStyle='#161d17';c.fillRect(e.x*k+1,e.y*k+1,size,size);c.fillStyle=e.hp<=0?'#9b927b':COLORS[e.owner%COLORS.length];c.fillRect(e.x*k,e.y*k,size,size);if(e.type==='capital'){c.strokeStyle='#e7d8ae';c.lineWidth=.6;c.strokeRect(e.x*k,e.y*k,size,size);}}
    else if(e.type==='zombie'&&e.hp>0&&!e.ghost){c.fillStyle='#ff3948';c.fillRect(e.x*k,e.y*k,3,3);}

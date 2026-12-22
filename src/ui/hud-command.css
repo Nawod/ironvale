@@ -64,7 +64,7 @@
 .app.game-screen .quick-tools button:nth-child(-n+2):has(span:not(:empty)) span{color:var(--ivory)}
 .app.game-screen .gift-cast{border:0;border-bottom:3px solid var(--line)}
 .app.game-screen .gift-cast b{color:var(--ivory)}
-.app.game-screen .gift-cast svg{color:var(--turmeric)}
+.app.game-screen .gift-cast .tribe-emblem{color:var(--turmeric)}
 .app.game-screen .gift-cast[aria-pressed=true]{background:var(--lacquer);border-color:var(--turmeric);box-shadow:none}
 .app.game-screen .gift-cast[aria-pressed=true] small{color:var(--ivory)}
 .app.game-screen[data-hud-compact=false]{--ledger-height:54px;--status-height:6px}
