@@ -15,4 +15,5 @@ import './ui/royal.css';
 import './ui/field-guide.css';
 import './ui/hud-command.css';
 import './ui/home.css';
+import './ui/crown.css';
 createRoot(document.getElementById('root')!).render(<App/>);

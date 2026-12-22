@@ -1,16 +1,5 @@
 import type {Resource} from '../sim/types';
 
-export function SealMark(){
- return <svg viewBox="-54 -54 108 108" width="52" height="52" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-  <circle r="43"/><circle r="39" strokeDasharray="1 4.1"/><circle r="32"/>
-  {Array.from({length:8},(_,i)=><g key={i} transform={'rotate('+45*i+')'}>
-   <path d="M0 -49 L4 -43 0 -37 -4 -43 Z" fill="currentColor"/>
-   <path d="M0 -4 Q-14 -19 0 -34 Q14 -19 0 -4Z"/><path d="M0 -9 L-3 -18 0 -26 3 -18Z" fill="currentColor"/>
-  </g>)}
-  <circle r="7" fill="#135954"/><circle r="3" stroke="none" fill="#a9ffea"/>
- </svg>;
-}
-
 export function StockIcon({kind}:{kind:Resource|'population'}){
  return <svg viewBox="0 0 36 36" width="30" height="30" aria-hidden="true" strokeWidth="1.2" strokeLinejoin="round" stroke="#382511">
   {kind==='food'?<>

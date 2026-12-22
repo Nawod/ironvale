@@ -30,7 +30,7 @@
 .app.game-screen .quick-tools button:first-child svg{color:var(--jade)}
 .app.game-screen .quick-tools button[aria-expanded=true],.app.game-screen .camera-controls button[aria-expanded=true]{background:#473029;color:var(--jade)}
 .app.game-screen .gift-cast{color:var(--gold);min-height:46px;gap:8px}
-.gift-cast svg{width:32px;height:32px;color:var(--gold)}
+.gift-cast .tribe-emblem{width:32px;height:32px;color:var(--gold)}
 .app.game-screen .gift-cast b{font:600 15px var(--display)}
 .gift-cast small{color:var(--jade);font:600 14px var(--body)}
 .app.game-screen .minimap-shell{padding:6px}
@@ -86,7 +86,7 @@
 .app.game-screen[data-hud-compact=true] .resource>svg{width:20px;height:20px}
 .app.game-screen[data-hud-compact=true] .quick-tools{padding:0}
 .app.game-screen[data-hud-compact=true] .quick-tools button{gap:3px}
-.app.game-screen[data-hud-compact=true] .gift-cast svg{width:26px;height:26px}
+.app.game-screen[data-hud-compact=true] .gift-cast .tribe-emblem{width:26px;height:26px}
 .app.game-screen[data-hud-compact=true] .gift-cast small{font-size:13px}
 .app.game-screen[data-hud-compact=true] .command-tabs button{padding-inline:11px;gap:5px}
 .app.game-screen[data-hud-compact=true] .selection-panel>.entity-portrait{width:46px;height:46px}
