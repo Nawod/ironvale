@@ -1,3 +1,4 @@
+import {actors} from './roster';
 import type {GameState,Player,TribeId} from './types';
 import {isTribe} from './factions';
 
@@ -24,7 +25,7 @@ export function invokeGift(s:GameState,p:Player){
 }
 export function healingTide(s:GameState){
  if(!s.players.some(p=>active(p,s.tick)==='naga'&&(p.giftUntil!-s.tick)%20===19))return;
- for(const e of Object.values(s.entities)){
+ for(const e of actors(s)){
   if(e.kind==='unit'&&e.hp>0&&active(s.players[e.owner],s.tick)==='naga'&&(s.players[e.owner].giftUntil!-s.tick)%20===19)e.hp=Math.min(e.maxHp,e.hp+4);
  }
 }

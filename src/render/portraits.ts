@@ -1,10 +1,12 @@
 import {specialty} from '../sim/arsenal';
+import {elite} from '../sim/elites';
 import {dressed} from './tribe-costumes';
+import {isShip} from '../sim/naval';
 import {BUILDINGS,UNITS} from '../sim/definitions';
 import type {Entity,FactionId,UnitType} from '../sim/types';
 import {artFaction,isTribe,FACTIONS,validFaction} from '../sim/factions';
 
-const NATURE=['wood','gold','stone','berries','deer','cow','alpaca','fox','food'];
+const NATURE=['fish','wood','gold','stone','berries','deer','cow','alpaca','fox','food'];
 const clamp=(n:number,max:number,min=0)=>Math.min(max,Math.max(min,Number.isFinite(n)?Math.floor(n):min));
 export const LANKA_PORTRAIT_UNITS=['spearman','swordsman','archer','pikeman','champion','musketeer','rifleman','warElephant','cannon','danduMonara'] as const satisfies readonly UnitType[];
 const DEFAULT_NATIVE_FACTION:Partial<Record<UnitType,FactionId>>={champion:'anuradhapura',musketeer:'kandy',rifleman:'british',warElephant:'anuradhapura',cannon:'dutch',danduMonara:'ravana'};
@@ -13,10 +15,11 @@ export interface PortraitRecord {type:Entity['type'];owner:number;age:number;wal
  * that have no player context. Existing non-faction portrait URLs stay stable. */
 export function portraitFaction(type:Entity['type'],faction?:FactionId):FactionId|undefined{return validFaction(faction)?faction:DEFAULT_NATIVE_FACTION[type as UnitType];}
 export function commandPortrait(type:Entity['type'],owner=0,age=1,wallTier?:3,faction?:FactionId):string|undefined{
- if(specialty(type))return './art/tribes/'+type+'.webp';
+ if(specialty(type)||elite(type))return './art/tribes/'+type+'.webp';
  const city=clamp(owner,7),era=clamp(age,3,1);
+ if(type==='monument'&&!isTribe(faction))faction='humans';
  if(isTribe(faction)&&Object.hasOwn(BUILDINGS,type))return './art/tribes/'+faction+'-'+type+(type==='wall'&&wallTier===3?'-reinforced':'')+'.webp';
- if(isTribe(faction)&&dressed.includes(type))return `./art/tribes/${faction}-${type}.webp`;
+ if(isTribe(faction)&&(isShip(type)||dressed.includes(type)))return `./art/tribes/${faction}-${type}.webp`;
  const nativeFaction=portraitFaction(type,faction);
  if(nativeFaction&&(type==='capital'||LANKA_PORTRAIT_UNITS.includes(type as typeof LANKA_PORTRAIT_UNITS[number])))return`./art/portraits/lanka-${artFaction(nativeFaction)}-${type}-${city}-age${type==='capital'?era:1}.webp`;
  if(Object.hasOwn(BUILDINGS,type))return`./art/portraits/${type}-${city}-${type==='wall'&&wallTier===3?'reinforced':`age${['palisade','wall','gate'].includes(type)?1:era}`}.webp`;

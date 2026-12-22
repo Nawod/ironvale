@@ -140,7 +140,7 @@ export class ImportedModels {
  private wood = new MeshStandardMaterial({ color: '#72513a', roughness: .94 });
  private poseCount = 0;
 
- constructor(private loader: AssetLoader = url => new GLTFLoader().loadAsync(url), private textureLoader: TextureAssetLoader = url => new TextureLoader().loadAsync(url)) {
+ constructor(private loader: AssetLoader = url => new GLTFLoader().loadAsync(url), private textureLoader: TextureAssetLoader = url => new TextureLoader().loadAsync(url), private armies = true) {
   for (const material of [this.accent, this.steel, this.wood, this.paletteSkin, this.paletteTrim, this.paletteMetal, this.undeadSkin]) this.materials.add(material);
   this.teams = COLORS.map(color => { const material = new MeshStandardMaterial({ name: 'City cloth', color, vertexColors: true, roughness: .9 }); this.materials.add(material); return material; });
  }
@@ -154,13 +154,15 @@ export class ImportedModels {
  }
 
  private async loadAll(): Promise<void> {
-  const results = await Promise.allSettled(ASSETS.map(name => this.loader(`./models/${name}.glb`)));
+  // Tribes draw their own people, so a match between tribes only needs the animals.
+  const wanted = this.armies ? ASSETS : ANIMAL_TYPES;
+  const results = await Promise.allSettled(wanted.map(name => this.loader(`./models/${name}.glb`)));
   const assets = new Map<string, GLTF>();
-  results.forEach((result, i) => { if (result.status === 'fulfilled') { assets.set(ASSETS[i], result.value); this.trackSource(result.value.scene); } });
+  results.forEach((result, i) => { if (result.status === 'fulfilled') { assets.set(wanted[i], result.value); this.trackSource(result.value.scene); } });
   if (this.status === 'disposed') { this.release(); return; }
   try {
    const failure = results.findIndex(result => result.status === 'rejected');
-   if (failure >= 0) throw new Error(`${ASSETS[failure]}.glb: ${(results[failure] as PromiseRejectedResult).reason}`);
+   if (failure >= 0) throw new Error(`${wanted[failure]}.glb: ${(results[failure] as PromiseRejectedResult).reason}`);
    for (const [name, asset] of assets) if (name.startsWith('ashen/')) asset.scene.traverse(node => {
     if (!(node instanceof Mesh)) return;
     const palette = (material: MeshStandardMaterial) => {
@@ -172,13 +174,13 @@ export class ImportedModels {
    });
    // Let input, rendering and screen disposal run between shared pose banks.
    const pause=()=>new Promise<void>(resolve=>setTimeout(resolve,0));
-   for (const outfit of Object.keys(ARMY_OUTFITS)) for (const detail of ['full', 'crowd'] as const) {
+   if (this.armies) for (const outfit of Object.keys(ARMY_OUTFITS)) for (const detail of ['full', 'crowd'] as const) {
     this.bakeArmy(outfit, assets, detail);await pause();if((this.status as string)==='disposed')return;
    }
-   for (const detail of ['full', 'crowd'] as const) {
+   if (this.armies) for (const detail of ['full', 'crowd'] as const) {
     this.bakeZombie(assets.get('ashen/alchemist')!, detail);await pause();if((this.status as string)==='disposed')return;
    }
-   for (const detail of ['full', 'crowd'] as const) {
+   if (this.armies) for (const detail of ['full', 'crowd'] as const) {
     this.bakeMounted(assets, detail);await pause();if((this.status as string)==='disposed')return;
    }
    for (const animal of ANIMAL_TYPES) {

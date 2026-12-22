@@ -2,6 +2,7 @@ import {expect,it} from 'vitest';
 import {DataTexture,RGBAFormat} from 'three';
 import {createGame,spawn} from '../src/sim/world';
 import {snapshot} from '../src/sim/visibility';
+import {isGroundTerrain} from '../src/sim/terrain';
 import {createLandscapeFields,landscapeStylePixels} from '../src/render/landscape-surface';
 import {terrainSurfacePixels,settlementSurfaceMask,terrainFogChange} from '../src/render/terrain3d';
 import {MedievalTerrain} from '../src/render/medieval-terrain3d';
@@ -19,13 +20,13 @@ it('is deterministic, seed-sensitive and leaves unknown ground independent of hi
  const altered={...s,terrain:s.terrain.map((t,i)=>s.fog[i]?t:3),entities:[{...spawn(createGame({opponents:1,difficulty:'easy',seed:1}),'building','capital',1,{x:21,y:20}),visualAge:3 as const}]};
  expect(createLandscapeFields(altered)).toEqual(first);
  expect(createLandscapeFields({...s,config:{...s.config,seed:43}}).moisture).not.toEqual(first.moisture);
- const pixels=landscapeStylePixels(s,first);for(let y=0;y<s.size*4;y++)for(let x=0;x<s.size*4;x++){if(s.fog[Math.floor(y/4)*s.size+Math.floor(x/4)])continue;const i=((s.size*4-1-y)*s.size*4+x)*4;expect([...pixels.slice(i,i+4)]).toEqual([0,0,0,255]);}
+ const pixels=landscapeStylePixels(s,first);let visible=0;for(let y=0;y<s.size*4;y++)for(let x=0;x<s.size*4;x++){if(s.fog[Math.floor(y/4)*s.size+Math.floor(x/4)])continue;const i=((s.size*4-1-y)*s.size*4+x)*4;if(pixels[i]||pixels[i+1]||pixels[i+2]||pixels[i+3]!==255)visible++;}expect(visible).toBe(0);
 });
 it('adds meadow and paved-town surfaces while retaining water, crossings and constant unexplored colors',()=>{
  const s=snapshot(createGame({opponents:1,difficulty:'easy',seed:42,mapType:'riverlands'}));s.fog.fill(2);s.entities.find(e=>e.type==='capital'&&e.owner===0)!.visualAge=2;
  const yard=settlementSurfaceMask(s.size,s.entities),fields=createLandscapeFields(s),n=s.size*s.size*64;
  const original=terrainSurfacePixels(s,new Uint8Array(n),4,yard),richer=terrainSurfacePixels(s,new Uint8Array(n),4,yard,fields);expect(richer).not.toEqual(original);expect(richer).toEqual(terrainSurfacePixels(s,new Uint8Array(n),4,yard,fields));
- for(let tile=0;tile<s.terrain.length;tile++)if(s.terrain[tile]>=3){const x=(tile%s.size)*4+1,y=Math.floor(tile/s.size)*4+1,i=((s.size*4-1-y)*s.size*4+x)*4;expect(richer.slice(i,i+4)).toEqual(original.slice(i,i+4));}
+ for(let tile=0;tile<s.terrain.length;tile++)if(!isGroundTerrain(s.terrain[tile])){const x=(tile%s.size)*4+1,y=Math.floor(tile/s.size)*4+1,i=((s.size*4-1-y)*s.size*4+x)*4;expect(richer.slice(i,i+4)).toEqual(original.slice(i,i+4));}
  s.fog.fill(0);const hidden=terrainSurfacePixels(s,new Uint8Array(n),4,yard,createLandscapeFields(s));expect([...hidden.slice(0,4)]).toEqual([22,37,30,255]);
 });
 it('binds fog-safe paving to the ground shader and disposes its extra texture',()=>{

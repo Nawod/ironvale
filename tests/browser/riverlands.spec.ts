@@ -3,8 +3,9 @@ import {createGame,spawn} from '../../src/sim/world';
 import {encodeSave,decodeSave} from '../../src/sim/save';
 import {updateVisibility} from '../../src/sim/visibility';
 import {RTSCamera} from '../../src/render/camera3d';
-import {openCommands,openGameMenu} from './hud-helpers';
+import {openCommands,openGameMenu,onChart} from './hud-helpers';
 import type {GameState,Position} from '../../src/sim/types';
+import {isFish} from '../../src/sim/naval';
 import {generateRiverlands} from '../../src/sim/terrain';
 
 async function observe(page:Page){await page.addInitScript(()=>{const root=window as any,Native=Worker;root.Worker=class extends Native{constructor(url:string|URL,options?:WorkerOptions){super(url,options);this.addEventListener('message',event=>{if(event.data.type==='snapshot')root.__riverSnapshot=event.data.snapshot;});}};});}
@@ -14,12 +15,12 @@ async function load(page:Page,s:GameState){
  await page.reload();await page.getByRole('button',{name:'Load saved match',exact:true}).click();await page.getByRole('button',{name:'Resume match',exact:true}).click();await expect(page.locator('[data-testid="battlefield"] canvas')).toHaveAttribute('data-model-detail','ready',{timeout:40000});
 }
 async function centerMap(page:Page,point:Position,size:number){
- const map=page.locator('.minimap canvas');if(!await map.isVisible())await page.getByRole('button',{name:'Show minimap',exact:true}).click();const rect=(await map.boundingBox())!;await page.mouse.click(rect.x+point.x/size*rect.width,rect.y+point.y/size*rect.height);
+ const map=page.locator('.minimap canvas');if(!await map.isVisible())await page.getByRole('button',{name:'Show minimap',exact:true}).click();const rect=(await map.boundingBox())!;await page.mouse.click(onChart(rect,point,size).x,onChart(rect,point,size).y);
 }
 test('map choice is readable and retained when returning from a paused match',async({page},info)=>{
- const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));await observe(page);await page.goto('/');await page.getByText('Match setup').click();const choice=page.getByLabel('Map type',{exact:true});await expect(choice).toHaveValue('riverlands');await choice.scrollIntoViewIfNeeded();expect(await choice.evaluate(e=>e.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);await choice.selectOption('lowlands');
+ const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));await observe(page);await page.goto('/');await page.getByText('Match setup').click();await expect(page.getByRole('radio',{name:'Mahaweli Basin',exact:true})).toBeChecked();const choice=page.getByRole('radio',{name:'Ritigala Forest',exact:true});await choice.scrollIntoViewIfNeeded();expect(await choice.evaluate(e=>e.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);await page.locator('label').filter({has:choice}).click();await expect(choice).toBeChecked();await expect(page.locator('.map-view')).toContainText('Ritigala Forest');
  await page.getByRole('button',{name:'Begin your reign',exact:true}).click();await expect(page.locator('[data-testid="battlefield"] canvas')).toHaveAttribute('data-map-type','lowlands');await expect.poll(()=>page.evaluate(()=>(window as any).__riverSnapshot?.terrain.includes(6))).toBe(true);
- const menu=await openGameMenu(page);await menu.getByRole('button',{name:'Main menu',exact:true}).click();await choice.selectOption('riverlands');await page.waitForTimeout(600);await expect(choice).toHaveValue('riverlands');await page.getByRole('button',{name:'Begin your reign',exact:true}).click();await expect(page.locator('[data-testid="battlefield"] canvas')).toHaveAttribute('data-map-type','riverlands');
+ const menu=await openGameMenu(page);await menu.getByRole('button',{name:'Main menu',exact:true}).click();await page.getByRole('button',{name:'Match setup',exact:true}).click();await expect(choice).toBeChecked();const basin=page.getByRole('radio',{name:'Mahaweli Basin',exact:true});await page.locator('label').filter({has:basin}).click();await page.waitForTimeout(600);await expect(basin).toBeChecked();await page.getByRole('button',{name:'Begin your reign',exact:true}).click();await expect(page.locator('[data-testid="battlefield"] canvas')).toHaveAttribute('data-map-type','riverlands');
  await expect.poll(()=>page.evaluate(()=>(window as any).__riverSnapshot?.terrain.includes(3))).toBe(true);expect(errors).toEqual([]);await page.screenshot({path:`test-results/${info.project.name}-riverlands-start.png`});
 });
 
@@ -29,7 +30,7 @@ test('a real army crosses the bridge and construction rejects deep water',async(
  // Deliberately controlled bridge arena tests routing; generated relief is
  // covered separately, without assuming where any random map puts a crossing.
  s.terrain.fill(0);s.elevation?.fill(0);generateRiverlands(s.terrain,s.size,42,s.players.map(p=>s.entities[p.capital]));
- for(const e of Object.values(s.entities))if(e.kind!=='building'&&s.terrain[Math.floor(e.y)*s.size+Math.floor(e.x)]===3)delete s.entities[e.id];
+ for(const e of Object.values(s.entities))if(isFish(e)||e.kind!=='building'&&s.terrain[Math.floor(e.y)*s.size+Math.floor(e.x)]===3)delete s.entities[e.id];
  const y=Math.round(s.size*.33),xs=s.terrain.slice(y*s.size,(y+1)*s.size).flatMap((t,x)=>t===5?[x]:[]),left=Math.min(...xs),right=Math.max(...xs),focus={x:(left+right+1)/2,y:y+.5};
  for(const e of Object.values(s.entities))if(e.kind==='unit'&&e.owner===0||e.kind==='resource'&&Math.hypot(e.x-focus.x,e.y-focus.y)<18)delete s.entities[e.id];
  const cap=s.entities[s.players[0].capital];cap.x=left-13;cap.y=y-9;
@@ -54,14 +55,14 @@ test('private multiplayer retains the selected map through settings changes and 
  }finally{await context.close();}
 });
 
-test('the menu backdrop stops GPU drawing behind the lobby and resumes when closed',async({page})=>{
+test('the menu and lobby never spend GPU time',async({page})=>{
  await page.addInitScript(()=>{
   const root=window as any,proto=WebGL2RenderingContext.prototype as any;root.__menuDraws=0;
   for(const name of ['drawElements','drawArrays','drawElementsInstanced','drawArraysInstanced']){const original=proto[name];proto[name]=function(...args:any[]){root.__menuDraws++;return original.apply(this,args);};}
  });
- await page.goto('/');await expect.poll(()=>page.evaluate(()=>(window as any).__menuDraws)).toBeGreaterThan(0);
+ await page.goto('/');await expect(page.locator('.home-scene img').first()).toBeVisible();
  await page.getByRole('button',{name:'Play with friends',exact:true}).click();await expect(page.getByLabel('Online multiplayer',{exact:true})).toBeVisible();
  const frames=()=>page.evaluate(()=>new Promise<void>(resolve=>{let n=0;const next=()=>++n===8?resolve():requestAnimationFrame(next);requestAnimationFrame(next);}));
- await frames();const paused=await page.evaluate(()=>(window as any).__menuDraws);await frames();expect(await page.evaluate(()=>(window as any).__menuDraws)).toBe(paused);
- await page.getByRole('button',{name:'Close online lobby',exact:true}).click();await expect.poll(()=>page.evaluate(()=>(window as any).__menuDraws)).toBeGreaterThan(paused);
+ await frames();expect(await page.evaluate(()=>(window as any).__menuDraws)).toBe(0);
+ await page.getByRole('button',{name:'Close online lobby',exact:true}).click();await frames();expect(await page.evaluate(()=>(window as any).__menuDraws)).toBe(0);
 });

@@ -10,13 +10,15 @@ import {limb,equipment} from './figure-kit';
 import {elephant,mount,hoof,pillar,trunk} from './figure-mount';
 import {stroke,WorkerTools} from './worker-motion';
 import {soldierWeapon} from './soldier-motion';
+import {eliteCrest,eliteEquipment,eliteProp,serpentShield} from './elite-kit';
+import {eliteUnits,type EliteUnit} from '../sim/elites';
 
 const origin:V=[0,0,0],one:V=[1,1,1],down=new Vector3(0,-1,0);
 const offset=(p:V,r:V=origin,s:V=one)=>new Matrix4().compose(new Vector3(...p),new Quaternion().setFromEuler(new Euler(...r)),new Vector3(...s));
 const point=(a:Matrix4,p:V=origin)=>new Vector3(...p).applyMatrix4(a);
 const aim=(p:Vector3,v:Vector3)=>new Matrix4().makeRotationFromQuaternion(new Quaternion().setFromUnitVectors(down,v.clone().normalize())).setPosition(p);
 const mountTypes=['scout','cavalry','heavyCavalry','warElephant'];
-const roles=['villager','spearman','swordsman','pikeman','archer','crossbowman','champion',...mountTypes];
+const roles=['villager','spearman','swordsman','pikeman','archer','crossbowman','champion',...eliteUnits as string[],...mountTypes];
 
 // Reuse the sculpted pieces across all poses and owners. The moving joints
 // change only the instance transforms. No per-soldier meshes or mixers.
@@ -57,13 +59,13 @@ export class FigureRig{
   const frame=action==='idle'?0:Math.floor((pose.phase??pose.time)%1*count);
   const key=[id,e.type,action,low,frame,e.owner].join('/');
   const existing=this.frames.get(key);if(existing)return existing;
-  const l=traits(id,worker,rider),{giant,woman}=l,actor=id+(worker?'W':rider?'R':'F');
+  const guard=eliteProp(e.type),l={...traits(id,worker,rider),...(guard?{cloth:guard.cloth}:{})},{giant,woman}=l,actor=id+(worker?'W':rider?'R':guard?'E'+e.type:'F');
   const t=frame/count,wave=Math.sin(t*2*Math.PI),walking=action==='walk',attack=action==='attack';
   const contact=rider||e.type==='archer'||e.type==='crossbowman'?.5:.625;
   const swing=walking?wave:0,hit=attack?Math.sin(Math.PI*.5*(t<=contact?t/contact:(1-t)/(1-contact)))**2:0;
   const job=pose.job,work=job&&stroke(job,t);
   const out:ModelPart[]=[];
-  const bodyScale=giant?(rider?1.14:e.type==='champion'?1.42:1.24):1;
+  const bodyScale=giant?(rider?1.14:e.type==='champion'?1.42:guard?1.34:1.24):1;
   const body=offset([0,rider?(tusks?1.94:1.569)-.934*bodyScale:0,rider&&tusks?.227:0],origin,[bodyScale,bodyScale,bodyScale]);
   const lean=work?.bend??(rider?.113:walking?.061:0);
   const torsoBase=body.clone().multiply(offset([0,1,0],[lean,work?.twist??-.091*swing,0])).multiply(offset([0,-1,0]));
@@ -91,6 +93,7 @@ export class FigureRig{
   const sheaf=worker&&id==='naga'&&action==='idle';
   add(sheaf?'rice':'wrap',torsoBase,m=>torso(m,l,sheaf));
   add('head',torsoBase.clone().multiply(offset([0,1.637,.01],[-lean*.52,-.071*swing,0])),m=>face(m,l));
+  if(guard)add('crest',torsoBase.clone().multiply(offset([0,1.637,.01],[-lean*.52,-.071*swing,0])),m=>eliteCrest(m,l,e.type as EliteUnit));
   const ribbonKey=actor+low+e.owner;
   let ribbon=this.tags.get(ribbonKey);
   if(!ribbon){
@@ -101,7 +104,7 @@ export class FigureRig{
   }
   place(ribbon,torsoBase.clone().multiply(offset([.082,1.425,-.16])));
   const weapon=worker?undefined:e.type==='heavyCavalry'&&id==='raksha'?'staff':soldierWeapon(e.type,id);
-  const bow=weapon==='bow'||weapon==='crossbow',shield=!rider&&(e.type==='swordsman'||id==='humans'&&e.type==='spearman');
+  const bow=weapon==='bow'||weapon==='crossbow',shield=!!guard?.shield||!rider&&(e.type==='swordsman'||id==='humans'&&e.type==='spearman');
   if(bow||rider&&id==='deva')add('quiver',torsoBase.clone().multiply(offset([-.18,1.361,-.198],[0,0,.37])),m=>equipment(m,l,'quiver'));
   for(const d of sides){
    const hip=body.clone().multiply(offset([d*.115,.864,0],[rider?-.94:.525*d*swing,0,rider?d*(tusks?1.28:1.05):d*.073]));
@@ -117,9 +120,9 @@ export class FigureRig{
     upper.set(d*.139,-.846,.433);lower.set(-d*.714,.39,.322);
    }else if(bow){
     upper.set(d*.6,-.54+hit*.565,.67-(right?hit*1.26:0));lower.set(-d*.637,.422,.805);
-   }else if(weapon&&right){
-    upper.set(-.539,-.91+hit*.95,.194+hit*.65);
-    lower.set(-.09,.389-hit*.424,.91);
+   }else if(weapon&&(right||guard?.dual)){
+    upper.set(d*.539,-.91+hit*.95,.194+hit*.65);
+    lower.set(d*.09,.389-hit*.424,.91);
    }else if(shield||rider&&!worker)lower.set(-d*.32,.063,.932);
    const elbow=shoulder.clone().addScaledVector(upper.normalize(),.298*bodyScale);
    const hand=elbow.clone().addScaledVector(lower.normalize(),.298*bodyScale);
@@ -132,13 +135,19 @@ export class FigureRig{
     else for(const part of this.tools.get(tool,hand,0))place(part,offset(part.position,[.398,0,2.656]));
    }
    if(job&&right)for(const part of this.tools.get(job,hand,t))place(part,offset(part.position,part.rotation,[bodyScale,bodyScale,bodyScale]));
-   if(weapon&&weapon!=='tusk'&&(bow?!right:right)){
+   if(guard&&(right||guard.dual)){
+    if(!(guard.thrown&&attack&&t>contact&&t<.93)){
+     const stab=guard.prop==='coil',rot:V=[stab?.131+hit*1.42:guard.prop==='boulder'?.1+hit*.6:.319+hit*1.4,0,-d*(stab?.124:.25)];
+     add('prop-'+guard.prop,offset(hand.toArray(),rot,[bodyScale,bodyScale,bodyScale]),m=>eliteEquipment(m,l,guard.prop));
+    }
+   }else if(weapon&&weapon!=='tusk'&&(bow?!right:right)){
     const slash=weapon==='sword'||weapon==='maul';
     const tilt=bow?0:weapon==='staff'?.392:slash?.319+hit*1.57-(attack&&t<.5?.775*Math.sin(t*2*Math.PI):0):rider?.988+hit*.541:.131+hit*1.42;
     const rot:V=[tilt,0,weapon==='crossbow'?Math.PI/2:bow?.076:slash?.361:.124];
     add(weapon,offset(hand.toArray(),rot).multiply(offset(origin,[0,weapon==='maul'?1.31:weapon==='staff'?-.89:0,0])),m=>equipment(m,l,weapon));
    }
-   if(shield&&!right)add('shield',offset([hand.x+.057,hand.y,hand.z+.067],[0,.591,0]),m=>equipment(m,l,'shield'));
+   if(guard?.shield&&!right)add('serpent-shield',offset([hand.x+.09,hand.y-.1,hand.z+.09],[0,.42,0]),m=>serpentShield(m,l));
+   else if(shield&&!right)add('shield',offset([hand.x+.057,hand.y,hand.z+.067],[0,.591,0]),m=>equipment(m,l,'shield'));
   }
   if(this.frames.size>=1400)this.frames.delete(this.frames.keys().next().value!);
   this.frames.set(key,out);

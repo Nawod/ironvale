@@ -13,7 +13,7 @@ function sameTask(a:Order,b:Order):boolean{
 }
 function interrupted(e:Entity,order:Order):WorkerTask[]{
  const tasks=(e.taskQueue??[]).filter(t=>!sameTask(t.order,order));
- if(e.order.kind!=='idle'&&!sameTask(e.order,order))tasks.unshift({order:{...structuredClone(e.order),returning:undefined},...(e.buildQueue?.length?{buildQueue:[...e.buildQueue]}:{})});
+ if(!['idle','garrison'].includes(e.order.kind)&&!sameTask(e.order,order))tasks.unshift({order:{...structuredClone(e.order),returning:undefined},...(e.buildQueue?.length?{buildQueue:[...e.buildQueue]}:{})});
  return tasks;
 }
 export function pendingTaskCount(e:Entity):number{
@@ -23,14 +23,14 @@ function wallsForTask(e:Entity,order:Order):number[]|undefined{
  return sameTask(e.order,order)?e.buildQueue:e.taskQueue?.find(t=>sameTask(t.order,order))?.buildQueue;
 }
 export function canAssignTask(e:Entity,order:Order):boolean{
- if(e.type!=='villager'||order.kind==='idle')return true;
+ if(e.type!=='villager'||['idle','garrison'].includes(order.kind))return true;
  return interrupted(e,order).reduce((sum,t)=>sum+1+(t.buildQueue?.length??0),wallsForTask(e,order)?.length??0)<=MAX_WORKER_TASKS;
 }
 /** Only explicit commander/AI assignments interrupt work. Internal transitions use assign. */
 export function assignTask(s:GameState,e:Entity,order:Order):void{
  if(e.type!=='villager'){assign(e,order);return;}
- const tasks=order.kind==='idle'?[]:interrupted(e,order),walls=order.kind==='idle'?undefined:wallsForTask(e,order);
- if(tasks.length&&e.order.kind!=='idle'&&!sameTask(e.order,order)&&e.order.target){
+ const tasks=['idle','garrison'].includes(order.kind)?[]:interrupted(e,order),walls=order.kind==='idle'?undefined:wallsForTask(e,order);
+ if(tasks.length&&!['idle','garrison'].includes(e.order.kind)&&!sameTask(e.order,order)&&e.order.target){
   const target=s.entities[e.order.target],known=target&&seen(s,e.owner,target)?target:s.intel[e.owner][e.order.target];
   if(known)tasks[0].lastKnown={x:known.x,y:known.y};
  }

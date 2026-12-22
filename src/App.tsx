@@ -15,9 +15,11 @@ import {BattlefieldView,type ViewHandle} from './ui/BattlefieldView';
 import {Minimap} from './ui/Minimap';
 import {VoiceHud} from './ui/VoiceHud';
 import {CommandPanel} from './ui/CommandPanel';
+import {summarizeWorkforce} from './ui/workforce';
+import {HomeScene} from './ui/HomeScene';
 import {FactionSelect,FactionBadge,FactionCrest,FactionGuide} from './ui/FactionSelect';
 import {GIFTS} from './sim/gifts';
-import {FACTIONS,isTribe,unitName} from './sim/factions';
+import {FACTIONS,airborne,buildingStats,isTribe,unitName} from './sim/factions';
 import {EconomyPanel} from './ui/EconomyPanel';
 import {EntityPortrait} from './ui/EntityPortrait';
 import {SelectionRoster} from './ui/SelectionRoster';
@@ -43,21 +45,25 @@ import {OnlineSession,type OnlineState} from './net/online';
 
 import {OnlineLobby} from './ui/OnlineLobby';
 import {MapSizeSelect,mapSizeSummary} from './ui/MapSizeSelect';
+import {MapPicker} from './ui/MapPicker';
+import {StatChips} from './ui/StatChips';
+import {MAPS} from './sim/maps';
 import {freshSeed,prepareMatchSeed} from './ui/match-seed';
 
 import {allied,hostile} from './sim/teams';
+import {naval,workboat} from './sim/naval';
 
 import {environmentAt,timeLabel} from './sim/environment';
 
 const COMPACT_NUMBER=new Intl.NumberFormat('en',{notation:'compact',maximumFractionDigits:1});
 
 
-const DIFFICULTY_DESCRIPTIONS:Record<Difficulty,string>={easy:'More time to settle. Slower decisions and larger armies before an attack.',normal:'A steady challenge. Rivals develop their settlements and press their advantage.',hard:'Faster decisions and sustained pressure. Keep your economy and defenses ready.'};
+const DIFFICULTY_DESCRIPTIONS:Record<Difficulty,string>={easy:'Relaxed rivals. A small first raid after about 12 minutes, with long rests between attacks.',normal:'Rivals build at an everyday pace and attack in growing waves from about 8 minutes.',hard:'Skilled rivals. Strong waves from about 6 minutes and little rest. Defend early.'};
 
-const WILDERNESS_NAMES:Record<string,string>={wood:'Woodland',deer:'Wild deer',cow:'Grazing cattle',alpaca:'Alpacas',fox:'Wild foxes',boar:'Wild boar',sheep:'Grazing sheep',rabbit:'Wild rabbits',berries:'Berry bushes',food:'Wild food',stone:'Stone deposit',gold:'Gold deposit'};
+const WILDERNESS_NAMES:Record<string,string>={wood:'Woodland',deer:'Wild deer',cow:'Grazing cattle',alpaca:'Alpacas',fox:'Wild foxes',boar:'Wild boar',sheep:'Grazing sheep',rabbit:'Wild rabbits',berries:'Berry bushes',fish:'Fish shoal',food:'Wild food',stone:'Stone deposit',gold:'Gold deposit'};
 
 
-function buildingName(e:Entity):string{return e.type==='wall'&&e.wallTier===3?'Reinforced stone wall':BUILDINGS[e.type as BuildingType].name;}
+function buildingName(e:Entity,s:Snapshot):string{return e.type==='wall'&&e.wallTier===3?'Reinforced stone wall':buildingStats(e.type as BuildingType,s.players[e.owner]).name;}
 
 function Emblem(){return <svg viewBox="0 0 56 64" className="emblem" aria-hidden="true"><path d="M5 7L28 2l23 5v30c0 13-23 25-23 25S5 50 5 37Z" fill="#2e463a" stroke="#c5af77" strokeWidth="2"/><path d="M15 39V24h7v-8h12v8h7v15H15Zm7 0v-9h12v9M18 19v-5m20 5v-5" fill="none" stroke="#e9dab1" strokeWidth="3"/><path d="m17 47 11 6 11-6" fill="none" stroke="#c5af77" strokeWidth="1.5"/></svg>;}
 
@@ -160,6 +166,7 @@ export default function App(){
   if(!units.length){notify('Select villagers or soldiers to issue orders.');return;}
 
   let kind=current.mode;
+  if(!kind&&target?.owner===pid&&target.type==='transport'&&target.hp>0&&units.some(e=>!naval(e)&&!airborne(e)))kind='garrison';
 
   if(!kind){kind=target?.owner===pid&&target.kind==='building'&&target.progress<1?'build':target?.owner===pid&&target.kind==='building'&&target.hp>0&&target.hp<target.maxHp?'repair':target?.kind==='resource'||target?.type==='farm'&&target.owner===pid?'gather':target&&hostile(current.s,pid,target.owner)&&target.hp>0?'attack':'move';}
 
@@ -197,6 +204,7 @@ export default function App(){
  const selectedIds=useMemo(()=>new Set(selection),[selection]);
  const selected=s?.entities.filter(e=>selectedIds.has(e.id))??[],primary=selected[0],own=selected.filter(e=>e.owner===pid),units=own.filter(e=>e.kind==='unit'),workers=units.filter(e=>e.type==='villager'),soldiers=units.filter(e=>e.type!=='villager');
 
+ const workforce=useMemo(()=>summarizeWorkforce(s?.entities??[],pid),[s,pid]);
  const selectCapital=()=>{const cap=s?.entities.find(e=>e.id===s.players[pid].capital);if(cap){select([cap.id]);center(cap);}};
 
  const selectIdle=()=>{const ids=s?.entities.filter(e=>e.owner===pid&&e.type==='villager'&&e.order.kind==='idle').map(e=>e.id)??[];select(ids);const w=s?.entities.find(e=>e.id===ids[0]);if(w)center(w);if(!ids.length)notify('Every villager has a task.');};
@@ -209,31 +217,31 @@ export default function App(){
   {screen==='menu'?<>
 
    <section onKeyDown={e=>{if(e.key==="Escape"&&configure){setConfigure(false);document.querySelector<HTMLElement>(".configure")?.focus();}}} className="seal-home" data-setup={configure} aria-label="Campaign setup" inert={onlineOpen||settings} aria-hidden={onlineOpen||settings}>
-    <div className="seal-content">
-     <div className="seal-insignia"><SealMark/></div>
-     <h1>Kingdom<br/><em>Lanka</em></h1>
-     <div className="seal-overline"><span/>Yakka · The First Seal<span/></div>
-     <div className="seal-actions">
-      <button className="solo" aria-label="Begin your reign" onClick={()=>start()}><Swords/><span>Begin your reign<small>Solo · {opponents} {opponents===1?'rival':'rivals'} · {difficulty}{zombies?' · Mara':''}</small></span><ChevronRight/></button>
-      <button aria-label="Play with friends" onClick={()=>setOnlineOpen(true)}><Users/><span>Play with friends<small>Online · 2–8 players</small></span><ChevronRight/></button>
-     </div>
-     <button className="configure" aria-expanded={configure} onClick={()=>{setConfigure(!configure);if(!configure)requestAnimationFrame(()=>document.querySelector<HTMLElement>('.seal-options select')?.focus());}}><Map size={18}/>{mapType==='riverlands'?'Mahaweli Basin':'Ritigala Forest'}<b>Match setup</b><ChevronDown size={16}/></button>
-    {(saves.manual||saves.auto)&&<div className="continue-row">{saves.manual&&<button onClick={()=>void load('manual')}><Save size={16}/>Load saved match</button>}{saves.auto&&<button onClick={()=>void load('auto')}>Load autosave</button>}</div>}
-    <footer className="seal-links"><button onClick={()=>start(true)}><HelpCircle size={18}/>How to play</button><button onClick={()=>setSettings(true)}><Settings size={18}/>Settings</button></footer>
+    <HomeScene faction={faction}/>
+    <div className="home-column">
+     <header className="home-title"><p lang="si">ලංකා රාජධානිය</p><h1><span>Kingdom</span> <em>Lanka</em></h1></header>
+     <nav className="home-menu" aria-label="Main menu">
+      <button className="solo" aria-label="Begin your reign" onClick={()=>start()}><span>Begin your reign<small>{MAPS[mapType].name}, {opponents} {difficulty} {opponents===1?'rival':'rivals'}{zombies?', Mara raids':''}</small></span><ChevronRight/></button>
+      {saves.manual&&<button onClick={()=>void load('manual')}>Load saved match</button>}
+      {saves.auto&&<button onClick={()=>void load('auto')}>Load autosave</button>}
+      <button className="configure" aria-expanded={configure} onClick={()=>{setConfigure(!configure);if(!configure)requestAnimationFrame(()=>document.querySelector<HTMLElement>('.seal-options input:checked')?.focus());}}>Match setup</button>
+      <button aria-label="Play with friends" onClick={()=>setOnlineOpen(true)}><span>Play with friends<small>Online, 2 to 8 players</small></span></button>
+      <hr/>
+      <div className="home-links"><button onClick={()=>start(true)}>How to play</button><button onClick={()=>setSettings(true)}>Settings</button></div>
+     </nav>
+     <p className="home-note">Six tribes, one island. Matches save on this device.</p>
     </div>
     <div className="war-council">
      {!configure?<FactionSelect value={faction} onChange={setFaction}/>:<div className="seal-options">
-      <header><h2>Solo match</h2><button aria-label="Close match setup" onClick={()=>setConfigure(false)}><X size={19}/></button></header>
-      <div className="setup-row"><label>Computer rivals<select aria-label="Computer rivals" value={opponents} onChange={e=>setOpponents(+e.target.value as MatchConfig['opponents'])}>{[1,2,3,4,5,6,7].map(n=><option key={n} value={n}>{n} {n===1?'rival':'rivals'}</option>)}</select></label>
-      <label>Difficulty<select aria-label="Difficulty" value={difficulty} onChange={e=>setDifficulty(e.target.value as Difficulty)}><option value="easy">Easy</option><option value="normal">Normal</option><option value="hard">Hard</option></select></label></div>
+      <header><h2>Solo match</h2><button aria-label="Close match setup" onClick={()=>setConfigure(false)}><X size={22}/></button></header>
+      <MapPicker value={mapType} onChange={setMapType}/>
+      <fieldset className="setup-choice"><legend>Difficulty</legend>{(['easy','normal','hard'] as const).map(v=><label key={v}><input type="radio" name="difficulty" value={v} checked={difficulty===v} onChange={()=>setDifficulty(v)} aria-describedby="difficulty-description"/>{v[0].toUpperCase()+v.slice(1)}</label>)}</fieldset>
       <p id="difficulty-description">{DIFFICULTY_DESCRIPTIONS[difficulty]}</p>
-      <div className="setup-row"><label>Battlefield<select aria-label="Map type" value={mapType} onChange={e=>setMapType(e.target.value as MapType)}><option value="lowlands">Ritigala Forest</option><option value="riverlands">Mahaweli Basin</option></select></label>
-      <MapSizeSelect value={mapSize} players={opponents+1} onChange={setMapSize}/></div>
-      <p>{mapType==='riverlands'?'Control the fords between lotus banks and winding rivers.':'Use the forest cover and defend narrow mountain passes.'}</p>
+      <div className="setup-row"><label>Computer rivals<select aria-label="Computer rivals" value={opponents} onChange={e=>setOpponents(+e.target.value as MatchConfig['opponents'])}>{[1,2,3,4,5,6,7].map(n=><option key={n} value={n}>{n} {n===1?'rival':'rivals'}</option>)}</select></label><MapSizeSelect value={mapSize} players={opponents+1} onChange={setMapSize}/></div>
+      <div className="setup-row"><button className="setup-switch" aria-label="Mara raids" aria-pressed={zombies} onClick={()=>setZombies(!zombies)}><i/>Mara raids each night</button>
+      <button className="setup-switch" aria-pressed={tutorial} onClick={()=>setTutorial(!tutorial)}><i/>Learn as you play</button></div>
       <div className="setup-row"><label>Map seed<input value={seed} onChange={e=>{setSeed(e.target.value);setSeedChosen(true);}} maxLength={40} aria-label="Map seed"/></label><button onClick={()=>{setSeed(freshSeed());setSeedChosen(false);}}>Randomize seed</button></div>
-      <button aria-label="Mara raids" aria-pressed={zombies} onClick={()=>setZombies(!zombies)}>{zombies?'✓':'○'} Mara raids · 18:00 to 06:00</button>
-      <button aria-pressed={tutorial} onClick={()=>setTutorial(!tutorial)}>{tutorial?'✓':'○'} Learn as you play</button>
-      <button onClick={()=>{setConfigure(false);document.querySelector('.seal-home')?.scrollTo(0,0);}}>Done</button>
+      <div className="setup-row setup-actions"><button onClick={()=>{setConfigure(false);document.querySelector('.seal-home')?.scrollTo(0,0);}}>Done</button><button className="setup-start" onClick={()=>start()}>Start this match</button></div>
      </div>}
     </div>
    </section>
@@ -241,7 +249,7 @@ export default function App(){
 
    <BattlefieldView snapshot={s} selection={selection} placement={placement} wallPlan={mode==='wallLine'&&wallStart?{start:wallStart,preview:wallPreview}:undefined} movingBuilding={mode==='relocate'?primary?.id:undefined} mode={mode} hooks={hooks} viewRef={view} cameraOpen={overlay==='camera'} onToggleCamera={()=>openOverlay('camera')}/>
 
-   <header className="hud"><button className="hud-brand" onClick={selectCapital} aria-label="Town center"><FactionCrest faction={s.players[pid].faction}/><span className="realm-identity"><b>{FACTIONS[s.players[pid].faction!]?.name??"Kingdom Lanka"}</b><small>Town center</small></span></button><div className="resources">{Object.entries(s.players[pid].resources).map(([r,n])=>{return <div className={'resource '+r} key={r} title={`${Math.floor(n)} ${r}`} aria-label={`${Math.floor(n)} ${r}`}><StockIcon kind={r as Resource}/><span>{n>=10000?COMPACT_NUMBER.format(n):Math.floor(n)}</span><small>{r}</small></div>;})}<div className="resource population" data-testid="population"><StockIcon kind="population"/><span>{s.population} / {s.capacity}</span><small>population</small></div></div><div className="hud-tools">{!isOnline&&<button title="Save match" aria-label="Save match" onClick={()=>worker.current?.postMessage({type:'save'})}><Save size={19}/></button>}<button aria-label="Settings" onClick={()=>{setSettings(true);pauseMatch(true);}}><Settings size={19}/></button><button aria-label="Pause match" onClick={()=>pauseMatch(true)}><Menu size={20}/><span className="sr-only">Game menu</span></button></div></header>
+   <header className="hud"><button className="hud-brand" onClick={selectCapital} aria-label="Town center"><FactionCrest faction={s.players[pid].faction}/><span className="realm-identity"><b>{FACTIONS[s.players[pid].faction!]?.name??"Kingdom Lanka"}</b><small>{AGE_NAMES[s.players[pid].age]} age</small></span></button><div className="resources">{Object.entries(s.players[pid].resources).map(([r,n])=>{const hands=workforce.groups[r as Resource].length;return <div className={'resource '+r} key={r} title={`${Math.floor(n)} ${r}, ${hands} ${hands===1?'villager':'villagers'} gathering`} aria-label={`${Math.floor(n)} ${r}`}><StockIcon kind={r as Resource}/><span>{n>=10000?COMPACT_NUMBER.format(n):Math.floor(n)}</span><small>{r}</small><em className="hands" data-none={!hands} aria-hidden="true">{hands}</em></div>;})}<div className="resource population" data-testid="population"><StockIcon kind="population"/><span>{s.population} / {s.capacity}</span><small>population</small></div></div><div className="hud-tools">{!isOnline&&<button title="Save match" aria-label="Save match" onClick={()=>worker.current?.postMessage({type:'save'})}><Save size={19}/></button>}<button aria-label="Settings" onClick={()=>{setSettings(true);pauseMatch(true);}}><Settings size={19}/></button><button aria-label="Pause match" onClick={()=>pauseMatch(true)}><Menu size={20}/><span className="sr-only">Game menu</span></button></div></header>
 
    <div className="realm-strip" data-open={overlay==='status'} role={compact?'dialog':undefined} aria-label="Realm status"><header className="realm-heading"><strong>Realm status</strong><button aria-label="Close realm status" onClick={()=>setOverlay(null)}><X size={18}/></button></header><span><Castle size={14}/>{AGE_NAMES[s.players[pid].age]}</span><div className="rivals" data-testid="empire-count"><span>{s.players.filter(p=>p.alive).length} empires</span>{s.players.map(p=><i key={p.id} title={`${p.name}${p.team!==undefined?` / Team ${p.team+1}`:''}${p.alive?'':' / conquered'}`} className={!p.alive?'fallen':''} style={{background:COLORS[p.id%COLORS.length]}}/>)}</div>{isOnline&&<span className="online-game-tag">Online  |  {s.players[pid].name}{s.players[pid].team!==undefined?`  |  Team ${s.players[pid].team!+1}`:''}</span>}<span className="world-weather" data-testid="world-weather" title="One world day takes 24 minutes. Rain slightly slows movement. Open Help for world clock details.">{environment&&`Day ${environment.day}  |  ${timeLabel(environment)}  |  ${environment.weather}`}</span>{s.config.zombies&&<span className="zombie-phase" data-testid="zombie-phase" title="Mara aliens raid every city between 18:00 and 06:00, then return to the forest."><Skull size={15}/>{environment&&(environment.hour>=18||environment.hour<6)?'Mara attack':maraCountdown(environment?.hour??8)}</span>}<span className="clock" title="Elapsed match time">{Math.floor(s.tick/1200)}:{String(Math.floor(s.tick/20)%60).padStart(2,'0')}</span></div>
 
@@ -252,7 +260,7 @@ export default function App(){
     if(commander?.age===1||cooldown>0){notify(gift.name+' · '+gift.effect+' for 20s. '+(commander?.age===1?'Unlock at Town.':activeSeconds>0?'Active.':'Recharging.'));return;}
     issue({type:'gift'});
    }}><SealMark/><b>{gift.name}</b><small>{commander?.age===1?'At Town':giftStatus}</small></button>}
-   <div className="quick-tools"><button aria-label="Idle villagers" title="Select idle villagers" onClick={selectIdle}><Users size={18}/><small>Idle</small><span>{s.entities.filter(e=>e.owner===pid&&e.type==='villager'&&e.order.kind==='idle').length}</span></button><button aria-label="Select all army" title="Select your army" onClick={()=>select(s.entities.filter(e=>e.owner===pid&&e.kind==='unit'&&e.type!=='villager'&&!e.garrisoned).map(e=>e.id))}><Swords size={18}/><small>Army</small><span>{s.entities.filter(e=>e.owner===pid&&e.kind==='unit'&&e.type!=='villager'&&!e.garrisoned).length}</span></button><button className="map-toggle" aria-label={overlay==='map'?'Hide minimap':'Show minimap'} aria-expanded={overlay==='map'} onClick={()=>openOverlay('map')}><Map size={18}/></button><button aria-label="Realm status" title="Realm status" aria-expanded={overlay==='status'} onClick={()=>openOverlay('status')}><Castle size={18}/></button><button aria-label="Economy overview" title="Economy overview" aria-expanded={overlay==='economy'} onClick={()=>openOverlay('economy')}><Coins size={18}/></button></div>
+   <div className="quick-tools"><button aria-label="Idle villagers" title="Select idle villagers" onClick={selectIdle}><Users size={18}/><small>Idle</small><span>{s.entities.filter(e=>e.owner===pid&&e.type==='villager'&&e.order.kind==='idle').length}</span></button><button aria-label="Select all army" title="Select your army" onClick={()=>select(s.entities.filter(e=>e.owner===pid&&e.kind==='unit'&&e.type!=='villager'&&!workboat(e)&&!e.garrisoned).map(e=>e.id))}><Swords size={18}/><small>Army</small><span>{s.entities.filter(e=>e.owner===pid&&e.kind==='unit'&&e.type!=='villager'&&!workboat(e)&&!e.garrisoned).length}</span></button><button className="map-toggle" aria-label={overlay==='map'?'Hide minimap':'Show minimap'} aria-expanded={overlay==='map'} onClick={()=>openOverlay('map')}><Map size={18}/></button><button aria-label="Realm status" title="Realm status" aria-expanded={overlay==='status'} onClick={()=>openOverlay('status')}><Castle size={18}/></button><button aria-label="Economy overview" title="Economy overview" aria-expanded={overlay==='economy'} onClick={()=>openOverlay('economy')}><Coins size={18}/></button></div>
 
    {overlay==='economy'&&<EconomyPanel snapshot={s} select={ids=>{select(ids);const worker=s.entities.find(e=>e.id===ids[0]);if(worker)center(worker);}} onClose={()=>setOverlay(null)}/>}
 
@@ -261,10 +269,10 @@ export default function App(){
    {isOnline&&onlineState.room&&onlineSession.current&&<VoiceHud voice={onlineSession.current.voice} room={onlineState.room} open={overlay==='voice'} onOpenChange={open=>{setCommandsOpen(false);setOverlay(open?'voice':null);}}/>}
    <div className="event-feed">{s.events.filter(e=>e.kind==='attack'||e.kind==='capture').slice(-2).map(e=><button key={e.id} onClick={()=>e.x!==undefined&&center({x:e.x,y:e.y!})}><Flag size={13}/>{e.text}</button>)}</div>
 
-   {mode==='wallLine'?<WallPlanTray started={!!wallStart} preview={wallPreview} submitting={wallSubmitting} onReset={clearWallPlan} onCancel={()=>{setMode('');setPlacement(undefined);clearWallPlan();}} onBuild={()=>{if(!wallPreview||wallPreview.error||!wallStart||!wallEnd||wallSubmitting||(placement!=='palisade'&&placement!=='wall'))return;setWallSubmitting(true);issue({type:'buildWallLine',building:placement,start:wallStart,end:wallEnd,workers:selected.filter(e=>e.owner===pid&&e.type==='villager').map(e=>e.id)});}}/>:(mode||placement)&&<div className="order-banner"><Hand size={15}/>{mode==='relocate'?'Move building onto clear, scouted land':mode==='rally'?'Choose a rally point or resource for new recruits':placement?`Place ${BUILDINGS[placement].name} on clear land`:`Choose where to ${mode==='attackMove'?'attack-move':mode}`}<button onClick={()=>{setMode('');setPlacement(undefined);}}>Cancel<X size={14}/></button></div>}
+   {mode==='wallLine'?<WallPlanTray started={!!wallStart} preview={wallPreview} submitting={wallSubmitting} onReset={clearWallPlan} onCancel={()=>{setMode('');setPlacement(undefined);clearWallPlan();}} onBuild={()=>{if(!wallPreview||wallPreview.error||!wallStart||!wallEnd||wallSubmitting||(placement!=='palisade'&&placement!=='wall'))return;setWallSubmitting(true);issue({type:'buildWallLine',building:placement,start:wallStart,end:wallEnd,workers:selected.filter(e=>e.owner===pid&&e.type==='villager').map(e=>e.id)});}}/>:(mode||placement)&&<div className="order-banner"><Hand size={15}/>{mode==='relocate'?'Move building onto clear, scouted land':mode==='rally'?'Choose a rally point or resource for new recruits':placement?`Place ${buildingStats(placement,s.players[pid]).name} on clear land`:`Choose where to ${mode==='attackMove'?'attack-move':mode}`}<button onClick={()=>{setMode('');setPlacement(undefined);}}>Cancel<X size={14}/></button></div>}
 
    <section className={'command-deck '+((compact?!commandsOpen:collapsed)?'collapsed':'')} aria-label="Selected entity commands"><div className="selection-panel">
-    {primary?<><EntityPortrait type={primary.type} owner={primary.owner} faction={s.players[primary.owner]?.faction} age={primary.visualAge??s.players[primary.owner]?.age??1} wallTier={primary.wallTier} eager/><div><small>{primary.owner>=0&&<FactionBadge faction={s.players[primary.owner]?.faction}/>} {primary.type==='zombie'?'Mara invasion':primary.owner>=0?primary.owner===pid&&!isOnline?'':s.players[primary.owner].name:'The wilderness'}</small><h2>{selected.length>1?`${selected.length} units`:primary.kind==='building'?buildingName(primary):primary.type==='zombie'&&primary.maxHp>200?'Mara siege beast':primary.kind==='unit'?unitName(primary.type as keyof typeof UNITS,s.players[primary.owner]):WILDERNESS_NAMES[primary.type]??primary.type[0].toUpperCase()+primary.type.slice(1)}</h2><p>{selected.length>1?`${workers.length} villagers · ${soldiers.length} soldiers`:primary.kind==='resource'?`${Math.ceil(primary.amount)} remaining`:primary.type==='villager'&&primary.owner===pid?workerStatus(primary,s):primary.kind==='unit'?`${Math.ceil(primary.hp)} / ${primary.maxHp} health · ${primary.order.kind==='idle'?'Ready':primary.order.kind==='attackMove'?'Advancing':primary.order.kind==='gather'?'Gathering':primary.order.kind==='build'?'Building':primary.order.kind==='repair'?'Repairing':'On task'}`:primary.hp<=0?'Capital fallen':primary.progress<1?`Building ${Math.floor(primary.progress*100)}%`:`${Math.ceil(primary.hp)} / ${primary.maxHp} health`}</p>{primary.ghost&&<small>Last seen location</small>}{primary.kind!=='resource'&&<meter className="selection-health" aria-label={primary.ghost?'Last known health':'Selection health'} min={0} max={Math.max(1,selected.reduce((n,e)=>n+e.maxHp,0))} value={Math.max(0,selected.reduce((n,e)=>n+e.hp,0))}/>}<SelectionRoster selected={selected} playerId={pid} faction={s.players[pid].faction} select={select} className="selection-roster-desktop"/></div></>:<div className="empty-selection"><h2>{FACTIONS[s.players[pid].faction!]?.era??'Your orders'}</h2><p>{FACTIONS[s.players[pid].faction!]?.specialties.join(' · ')??'Select a building or unit to begin.'}</p></div>}
+    {primary?<><EntityPortrait type={primary.type} owner={primary.owner} faction={s.players[primary.owner]?.faction} age={primary.visualAge??s.players[primary.owner]?.age??1} wallTier={primary.wallTier} eager/><div><small>{primary.owner>=0&&<FactionBadge faction={s.players[primary.owner]?.faction}/>} {primary.type==='zombie'?'Mara invasion':primary.owner>=0?primary.owner===pid&&!isOnline?'':s.players[primary.owner].name:'The wilderness'}</small><h2>{selected.length>1?`${selected.length} units`:primary.kind==='building'?buildingName(primary,s):primary.type==='zombie'&&primary.maxHp>200?'Mara siege beast':primary.kind==='unit'?unitName(primary.type as keyof typeof UNITS,s.players[primary.owner]):WILDERNESS_NAMES[primary.type]??primary.type[0].toUpperCase()+primary.type.slice(1)}</h2><p>{selected.length>1?`${workers.length} villagers · ${soldiers.length} soldiers`:primary.kind==='resource'?`${Math.ceil(primary.amount)} remaining`:primary.type==='villager'&&primary.owner===pid?workerStatus(primary,s):primary.kind==='unit'?`${Math.ceil(primary.hp)} / ${primary.maxHp} health · ${primary.order.kind==='idle'?'Ready':primary.order.kind==='attackMove'?'Advancing':primary.order.kind==='gather'?'Gathering':primary.order.kind==='build'?'Building':primary.order.kind==='repair'?'Repairing':'On task'}`:primary.hp<=0?'Capital fallen':primary.progress<1?`Building ${Math.floor(primary.progress*100)}%`:`${Math.ceil(primary.hp)} / ${primary.maxHp} health`}</p>{selected.length===1&&primary.kind==='unit'&&<StatChips unit={primary} snapshot={s}/>}{primary.ghost&&<small>Last seen location</small>}{primary.kind!=='resource'&&<meter className="selection-health" aria-label={primary.ghost?'Last known health':'Selection health'} min={0} max={Math.max(1,selected.reduce((n,e)=>n+e.maxHp,0))} value={Math.max(0,selected.reduce((n,e)=>n+e.hp,0))}/>}<SelectionRoster selected={selected} playerId={pid} faction={s.players[pid].faction} select={select} className="selection-roster-desktop"/></div></>:<div className="empty-selection"><h2>{FACTIONS[s.players[pid].faction!]?.era??'Your orders'}</h2><p>{FACTIONS[s.players[pid].faction!]?.specialties.join(' · ')??'Select a building or unit to begin.'}</p></div>}
 
 
     {primary&&<button className="command-toggle" aria-label={compact?commandsOpen?'Close commands':'Open commands':collapsed?'Expand commands':'Collapse commands'} aria-expanded={compact?commandsOpen:!collapsed} onClick={()=>{setOverlay(null);if(compact)setCommandsOpen(!commandsOpen);else setCollapsed(!collapsed);}}><span>{compact?commandsOpen?'Close':'Commands':collapsed?'Commands':'Hide'}</span>{compact&&commandsOpen?<X size={18}/>:<ChevronDown size={18}/>}</button>}

@@ -129,3 +129,10 @@ for original Kingdom Lanka contributions. Reproduce them with
 `npx tsx scripts/bake-command-portraits.ts --lanka`. No external image-generation
 service is used. Existing source credits and restrictive Ashen Marches terms
 remain applicable to their respective assets.
+
+## Typefaces
+
+Titles use Abhaya Libre (Pushpananda Ekanayake, Sol Matas and Mooniak) and all
+other text uses Yaldevi (The Yaldevi Project Authors, Mooniak). Both were drawn in
+Sri Lanka with matching Sinhala and Latin letters, and both use the SIL Open Font
+License 1.1. The licenses ship in `public/fonts`.

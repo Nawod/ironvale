@@ -1,22 +1,22 @@
 import {createServer,type RequestListener} from 'node:http';
 import {createServer as createSecureServer} from 'node:https';
 import {voiceIceServers,type VoiceIceServer} from './voice-config';
-import {createReadStream} from 'node:fs';
-import {stat,readFile} from 'node:fs/promises';
-import {resolve,extname,sep} from 'node:path';
+import {readFile} from 'node:fs/promises';
+import {resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {randomUUID} from 'node:crypto';
 import {WebSocketServer,WebSocket} from 'ws';
 import {RoomService} from './rooms';
 import {WorkerDriver} from './driver';
 import {CheckpointStore} from './persistence';
+import {staticFiles} from './static';
 import {validateMessage} from './validation';
 import type {ServerMessage,ServerPacket} from '../src/net/protocol';
 export interface ServerOptions {port?:number;host?:string;dataDir?:string|false;countdownMs?:number;reconnectMs?:number;maxRooms?:number;maxConnections?:number;publicOrigin?:string;workerURL?:URL;staticDir?:string;iceServers?:VoiceIceServer[];tls?:{key:string|Buffer;cert:string|Buffer}}
 export async function startServer(options:ServerOptions={}){
  const iceServers=voiceIceServers(options.iceServers);
  const directory=options.dataDir===false?undefined:options.dataDir??resolve('server-data');const store=directory?new CheckpointStore(directory):undefined;await store?.init();
- const workerURL=options.workerURL??new URL(import.meta.url.endsWith('.ts')?'../dist-server/match-worker.mjs':'./match-worker.mjs',import.meta.url),root=resolve(options.staticDir??'dist');
+ const workerURL=options.workerURL??new URL(import.meta.url.endsWith('.ts')?'../dist-server/match-worker.mjs':'./match-worker.mjs',import.meta.url),serveFile=staticFiles(resolve(options.staticDir??'dist'));
  const rooms=new RoomService({countdownMs:options.countdownMs,reconnectMs:options.reconnectMs,maxRooms:options.maxRooms,driver:(room,cb)=>new WorkerDriver(room,cb,workerURL),persist:room=>store?.save(room),remove:code=>store?.remove(code)});
  for(const room of await store?.load()??[])rooms.restore(room);
  let shuttingDown=false;
@@ -25,7 +25,7 @@ export async function startServer(options:ServerOptions={}){
   if(req.url==='/health'){res.setHeader('Content-Type','application/json');res.end(JSON.stringify({ok:!shuttingDown,rooms:rooms.rooms.size,protocol:1}));return;}
   if(req.url==='/voice-config'&&['GET','HEAD'].includes(req.method??'')){res.setHeader('Content-Type','application/json');res.setHeader('Cache-Control','no-store');res.end(req.method==='HEAD'?undefined:JSON.stringify({iceServers}));return;}
   if(!['GET','HEAD'].includes(req.method??'')){res.writeHead(405).end();return;}
-  try{const pathname=decodeURIComponent(new URL(req.url??'/', 'http://localhost').pathname),file=resolve(root,'.'+(pathname==='/'?'/index.html':pathname));if(!file.startsWith(root+sep)){res.writeHead(403).end();return;}const info=await stat(file);if(!info.isFile()){res.writeHead(404).end();return;}const types:Record<string,string>={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.webp':'image/webp','.glb':'model/gltf-binary','.gltf':'model/gltf+json','.json':'application/json'};res.setHeader('Content-Type',types[extname(file)]??'application/octet-stream');res.setHeader('Content-Length',info.size);res.setHeader('Cache-Control',extname(file)==='.html'?'no-store':pathname.startsWith('/assets/')?'public, max-age=31536000, immutable':'no-cache');if(req.method==='HEAD')res.end();else createReadStream(file).on('error',()=>res.destroy()).pipe(res);}catch{res.writeHead(404).end('Not found');}
+  await serveFile(req,res);
  };
  const http=options.tls?createSecureServer(options.tls,handleRequest):createServer(handleRequest);
  const ws=new WebSocketServer({noServer:true,maxPayload:16384,perMessageDeflate:false}),ips=new Map<string,number>();

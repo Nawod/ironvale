@@ -2,15 +2,16 @@ import {test,expect,type Page} from '@playwright/test';
 import {lankaScene} from '../fixtures/kingdom-lanka';
 import {createGame} from '../../src/sim/world';
 import {decodeSave,encodeSave} from '../../src/sim/save';
+import {fromChart} from '../../src/render/minimap-projection';
 import {RTSCamera} from '../../src/render/camera3d';
 import {terrainHeight} from '../../src/sim/terrain';
 import {unitStats} from '../../src/sim/factions';
 import type {FactionId} from '../../src/sim/types';
-import {openCommands,saveMatch} from './hud-helpers';
+import {openCommands,saveMatch,onChart} from './hud-helpers';
 async function load(page:Page,faction:FactionId,night=false,legacy=false){
  const fixture=lankaScene(faction,night);if(legacy)fixture.s=createGame({opponents:1,difficulty:'easy',seed:42});decodeSave(encodeSave(fixture.s));await page.goto('/');await page.evaluate(text=>new Promise<void>((resolve,reject)=>{const r=indexedDB.open('ironvale-saves',1);r.onupgradeneeded=()=>r.result.createObjectStore('matches',{keyPath:'slot'});r.onsuccess=()=>{const tx=r.result.transaction('matches','readwrite');tx.objectStore('matches').put({slot:'manual',text,date:new Date().toISOString()});tx.oncomplete=()=>{r.result.close();resolve();};tx.onerror=()=>reject(tx.error);};}),encodeSave(fixture.s));await page.reload();await page.getByRole('button',{name:'Load saved match',exact:true}).click();await page.getByRole('button',{name:'Resume match',exact:true}).click();const canvas=page.locator('[data-testid="battlefield"] canvas');await expect(canvas).toHaveAttribute(legacy?'data-historical-actors':'data-lanka-actors','ready',{timeout:40000});await expect(canvas).toHaveAttribute('data-model-detail','ready');await expect(page.locator('.toast')).toHaveCount(0,{timeout:6000});return{...fixture,canvas};
 }
-async function center(page:Page,point:{x:number;y:number},size:number){const map=page.locator('.minimap canvas');if(!await map.isVisible())await page.getByRole('button',{name:'Show minimap',exact:true}).click();const r=(await map.boundingBox())!,click={x:Math.round(r.x+point.x/size*r.width),y:Math.round(r.y+point.y/size*r.height)};await page.mouse.click(click.x,click.y);return{x:(click.x-r.x)/r.width*size,y:(click.y-r.y)/r.height*size};}
+async function center(page:Page,point:{x:number;y:number},size:number){const map=page.locator('.minimap canvas');if(!await map.isVisible())await page.getByRole('button',{name:'Show minimap',exact:true}).click();const r=(await map.boundingBox())!,click={x:Math.round(onChart(r,point,size).x),y:Math.round(onChart(r,point,size).y)};await page.mouse.click(click.x,click.y);return fromChart({x:click.x-r.x,y:(click.y-r.y)*r.width/r.height},size,r.width);}
 async function saved(page:Page){await saveMatch(page);return page.evaluate(()=>new Promise<any>(resolve=>{const r=indexedDB.open('ironvale-saves',1);r.onsuccess=()=>{const get=r.result.transaction('matches').objectStore('matches').get('manual');get.onsuccess=()=>{r.result.close();resolve(JSON.parse(get.result.text));};};}));}
 
 test('Kingdom Lanka lets a commander choose one of the six tribes before a normal solo match',async({page},info)=>{

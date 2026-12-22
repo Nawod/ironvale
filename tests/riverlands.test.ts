@@ -8,7 +8,7 @@ import {step} from '../src/sim/engine';
 import {updateCombat} from '../src/sim/combat';
 import {encodeSave,decodeSave} from '../src/sim/save';
 import type {GameState,MatchConfig} from '../src/sim/types';
-import {isBlockedTerrain} from '../src/sim/terrain';
+import {isBlockedTerrain,isWaterTerrain} from '../src/sim/terrain';
 
 const river=(opponents=1,seed=42,participants?:MatchConfig['participants'])=>createGame({opponents,seed,difficulty:'normal',mapType:'riverlands',participants} as MatchConfig);
 const cell=(s:GameState,p:{x:number;y:number})=>Math.floor(p.y)*s.size+Math.floor(p.x);
@@ -30,7 +30,7 @@ it('keeps every start, its resources and the entire land network connected for 2
   let unreachable=0;for(let y=1;y<s.size-1;y++)for(let x=1;x<s.size-1;x++)if(!isBlockedTerrain(s.terrain[y*s.size+x])&&!seen[y*s.size+x])unreachable++;
   expect(unreachable,`unreachable land for ${n+1} empires, seed ${seed}`).toBe(0);
   for(const p of s.players){const city=s.entities[p.capital];let unsafe=0;for(let y=city.y-15;y<=city.y+15;y++)for(let x=city.x-15;x<=city.x+15;x++)if(Math.hypot(x-city.x,y-city.y)<=15&&s.terrain[y*s.size+x]>=3)unsafe++;expect(unsafe,`unsafe start ${n},${seed},${p.id}`).toBe(0);}
-  expect(Object.values(s.entities).every(e=>!isBlockedTerrain(s.terrain[cell(s,e)])&&seen[cell(s,e)])).toBe(true);
+  expect(Object.values(s.entities).every(e=>e.type==='fish'?isWaterTerrain(s.terrain[cell(s,e)]):!isBlockedTerrain(s.terrain[cell(s,e)])&&seen[cell(s,e)])).toBe(true);
  }
 });
 it('blocks deep water for every owner and routes armies through crossings',()=>{
@@ -60,7 +60,7 @@ it('waits for a dry recruit exit rather than spawning into surrounding water',()
  s.terrain=s.terrain.slice();s.terrain[29*s.size+29]=0;updateEconomy(s,.05,navigationGrids(s));expect(b.queue).toHaveLength(0);expect(Object.values(s.entities).find(e=>e.kind==='unit')).toMatchObject({x:29.5,y:29.5});
 });
 it('keeps resources, wildlife and nighttime zombie spawns on valid terrain after simulation',()=>{
- const s=river(3);s.config.zombies=true;s.tick=11999;step(s,100,false);expect(Object.values(s.entities).some(e=>e.type==='zombie')).toBe(true);expect(Object.values(s.entities).filter(e=>!e.garrisoned).every(e=>!isBlockedTerrain(s.terrain[cell(s,e)]))).toBe(true);
+ const s=river(3);s.config.zombies=true;s.tick=11999;step(s,100,false);expect(Object.values(s.entities).some(e=>e.type==='zombie')).toBe(true);expect(Object.values(s.entities).filter(e=>!e.garrisoned).every(e=>isBlockedTerrain(s.terrain[cell(s,e)])===(e.type==='fish'))).toBe(true);
  const restored=decodeSave(encodeSave(s));expect(restored).toEqual(s);step(s,40,false);step(restored,40,false);expect(restored).toEqual(s);
 });
 it('finds a dry garrison exit when the old western exit lies in a river',()=>{
@@ -92,7 +92,7 @@ it('rejects saved routes and defensive refuges in deep water',()=>{
 it('round-trips Riverlands and rejects invalid map names, terrain codes and water entity data',()=>{
  const s=river();expect(decodeSave(encodeSave(s))).toEqual(s);
  for(const value of ['ocean',null,3]){const bad=structuredClone(s);(bad.config as any).mapType=value;expect(()=>decodeSave(encodeSave(bad))).toThrow(/map|terrain/i);expect(()=>createGame(bad.config)).toThrow(/map|terrain/i);}
- for(const value of [-1,7,1.5,null]){const bad=structuredClone(s);(bad.terrain as any)[0]=value;expect(()=>decodeSave(encodeSave(bad))).toThrow(/map|terrain/i);}
+ for(const value of [-1,16,1.5,null]){const bad=structuredClone(s);(bad.terrain as any)[0]=value;expect(()=>decodeSave(encodeSave(bad))).toThrow(/map|terrain/i);}
  const bad=structuredClone(s),water=bad.terrain.indexOf(3),unit=Object.values(bad.entities).find(e=>e.kind==='unit')!;unit.x=water%bad.size+.5;unit.y=Math.floor(water/bad.size)+.5;expect(()=>decodeSave(encodeSave(bad))).toThrow(/map|terrain|water/i);
  const old=createGame({opponents:1,difficulty:'normal',seed:42});expect(decodeSave(encodeSave(old))).toEqual(old);
 });

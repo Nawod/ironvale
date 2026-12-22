@@ -1,6 +1,9 @@
+import {actors} from './roster';
 import {forgedWeapon} from './arsenal';
 import {active} from './gifts';
 import {TERRAIN} from './terrain';
+import {naval,waterOf} from './naval';
+import {cargoRoom,firingPoint} from './shipping';
 import {airborne,buildingStats,canAttack,flightHeight,unitStats} from './factions';
 import type {Entity,GameState} from './types';
 import {distance,military} from './types';
@@ -23,6 +26,11 @@ export function attackDamage(s:GameState,a:Entity,b:Entity):number{
  if(a.type==='warElephant'&&['spearman','pikeman'].includes(b.type))damage*=.7;
  if(a.type==='champion'&&['spearman','pikeman','swordsman'].includes(b.type))damage*=1.25;
  if(a.type==='ram'||a.type==='trebuchet'||a.type==='cannon')damage*=b.kind==='building'?3:.2;
+ if(a.type==='flagship'&&b.kind==='building')damage*=2.5;
+ if(a.type==='tideBallista'&&naval(b))damage*=1.5;
+ if(a.type==='thornStalker'&&s.terrain[Math.floor(a.y)*s.size+Math.floor(a.x)]===TERRAIN.woodland)damage*=1.6;
+ if(a.type==='boulderHurler'&&b.kind==='building')damage*=2;
+ if(b.type==='coilGuard'&&(a.kind==='building'||UNITS[a.type as keyof typeof UNITS].range>2))damage*=.6;
  const forged=p&&forgedWeapon(p);
  if(a.type==='veilPanther'&&(isZombie(b)||['archer','crossbowman'].includes(b.type)))damage*=2;
  if(a.type==='mountainOx'&&b.kind==='building')damage*=3;
@@ -37,7 +45,7 @@ export function attackDamage(s:GameState,a:Entity,b:Entity):number{
  if(a.kind==='unit'&&gift==='raksha')damage*=1.35;
  if(a.kind==='unit'&&gift==='giants'&&b.kind==='building')damage*=2;
  if(b.kind==='unit'&&b.type!=='villager'&&active(s.players[b.owner],s.tick)==='yakka')damage*=.6;
- let pierce=a.type==='sunEngine'?Infinity:0;
+ let pierce=a.type==='sunEngine'?Infinity:a.type==='angampora'?4:0;
  switch(p?.faction){
   case 'yakka':
    if(a.type==='spearman'&&zombieNight(s))damage*=1.25;
@@ -60,6 +68,7 @@ export function attackDamage(s:GameState,a:Entity,b:Entity):number{
  return Math.max(1,damage-Math.max(0,armor-pierce));
 }
 function kill(s:GameState,e:Entity):void{
+ if(e.type==='transport'){for(const id of e.garrison)delete s.entities[id];e.garrison=[];}
  const exit=e.garrison.length?garrisonExit(s,e):undefined;
  // A destroyed enclosure opens its own dry footprint. If its perimeter was
  // sealed, survivors emerge there instead of skipping the surrounding siege.
@@ -68,7 +77,7 @@ function kill(s:GameState,e:Entity):void{
  else delete s.entities[e.id];
 }
 export function updateCombat(s:GameState,dt:number,grids:Uint8Array[]):void{
- const entities=Object.values(s.entities),buckets=new Map<string,Entity[]>();
+ const entities=actors(s),buckets=new Map<string,Entity[]>();
  for(const e of entities)if((e.owner>=0||isZombie(e))&&e.hp>0&&!e.garrisoned){const key=`${Math.floor(e.x/8)},${Math.floor(e.y/8)}`;const b=buckets.get(key)??[];b.push(e);buckets.set(key,b);}
  const nearby=(e:Entity,r:number):Entity[]=>{const out:Entity[]=[];for(let y=Math.floor((e.y-r)/8);y<=Math.floor((e.y+r)/8);y++)for(let x=Math.floor((e.x-r)/8);x<=Math.floor((e.x+r)/8);x++)out.push(...(buckets.get(`${x},${y}`)??[]));return out;};
  for(const e of entities){
@@ -78,8 +87,13 @@ export function updateCombat(s:GameState,dt:number,grids:Uint8Array[]):void{
   const def=e.kind==='unit'?UNITS[e.type as keyof typeof UNITS]:BUILDINGS[e.type as keyof typeof BUILDINGS];
   const order=e.order;let target=order.kind==='attack'&&order.target?s.entities[order.target]:undefined;
   if(target&&(target.hp<=0||!canAttack(e,target)||!hostile(s,e.owner,target.owner)||target.garrisoned||!zombie&&!seen(s,e.owner,target))){target=undefined;combatOrder(e,{kind:'idle'});}
-  const auto=!zombie&&(e.kind==='building'?!!(def as typeof BUILDINGS.capital).damage:e.type!=='villager'&&!['move','garrison'].includes(order.kind));
-  if(!target&&auto){const fixed=e.kind==='building'||e.stance==='hold',r=fixed?attackRange(s,e).max:Math.max(6,attackRange(s,e).max);let best=Infinity;for(const t of nearby(e,r)){if(!canAttack(e,t)||!hostile(s,e.owner,t.owner)||t.hp<=0||t.garrisoned||!s.entities[t.id]||!seen(s,e.owner,t))continue;const d=adjacentDistance(e,t),reach=fixed?attackRange(s,e,t).max:Math.max(6,attackRange(s,e,t).max);if(d>reach||e.stance==='defensive'&&e.home&&distance(t,e.home)>7)continue;const score=(t.kind==='unit'?0:3)+d-counterPreference(e,t);if(score<best){best=score;target=t;}}}
+  const auto=!zombie&&(e.kind==='building'?!!(def as typeof BUILDINGS.capital).damage:e.type!=='villager'&&(def as typeof UNITS.scout).damage>0&&!['move','garrison'].includes(order.kind));
+  if(!target&&auto){const fixed=e.kind==='building'||e.stance==='hold',r=fixed?attackRange(s,e).max:Math.max(6,attackRange(s,e).max);let best=Infinity;for(const t of nearby(e,r)){if(!canAttack(e,t)||!hostile(s,e.owner,t.owner)||t.hp<=0||t.garrisoned||!s.entities[t.id]||!seen(s,e.owner,t))continue;const d=adjacentDistance(e,t),reach=fixed||naval(e)!==naval(t)?attackRange(s,e,t).max:Math.max(6,attackRange(s,e,t).max);if(d>reach||e.stance==='defensive'&&e.home&&distance(t,e.home)>7)continue;const score=(t.kind==='unit'?0:3)+d-counterPreference(e,t);if(score<best){best=score;target=t;}}}
+  let spot:{x:number;y:number}|undefined;
+  if(target&&e.kind==='unit'&&e.stance!=='hold'&&(naval(e)||naval(target))){
+   const range=attackRange(s,e,target).max;
+   if(adjacentDistance(e,target)>range||!clearAttackLine(s,e,target)){spot=firingPoint(s,e,target,range,naval(e)?waterOf(s.terrain,s.size).grid:grid);if(!spot)target=undefined;}
+  }
   if(target){const range=attackRange(s,e,target).max;if(adjacentDistance(e,target)<=range&&clearAttackLine(s,e,target)){if(e.cooldown<=0){const damage=attackDamage(s,e,target),player=s.players[e.owner];
     const drain=e.type==='riverCobra'?9:e.type==='spearman'&&player?.faction==='yakka'&&player.weapons>0?4:0;
     if(drain&&target.kind==='unit')e.hp=Math.min(e.maxHp,e.hp+Math.min(drain,damage,target.hp));
@@ -90,22 +104,31 @@ export function updateCombat(s:GameState,dt:number,grids:Uint8Array[]):void{
     }
     target.hp-=damage;if(target.kind==='building')target.lastDamagedTick=s.tick;e.attackFx={x:target.x,y:target.y,tick:s.tick,...(flightHeight(target)?{height:flightHeight(target)}:{})};e.cooldown=e.type==='trebuchet'?3:e.type==='cannon'?3.5:['musketeer','rifleman'].includes(e.type)?2:e.type==='ram'?2:1.15;
     if(e.type==='sunEngine'||e.type==='tideBallista')e.cooldown=2.4;
+    if(e.type==='boulderHurler')e.cooldown=2.6;
+    if(e.type==='flagship')e.cooldown=3;
+    if(e.type==='angampora')e.cooldown=.8;
+    if(e.type==='maskDancer'&&target.kind==='unit')target.cooldown=Math.min(2,target.cooldown+.5);
+    if(e.type==='chakraThrower'){
+     const other=nearby(target,2).filter(u=>u.id!==target!.id&&u.kind==='unit'&&u.hp>0&&s.entities[u.id]&&hostile(s,e.owner,u.owner)&&seen(s,e.owner,u)&&canAttack(e,u)&&distance(target!,u)<=2)
+      .sort((a,b)=>distance(target!,a)-distance(target!,b)||a.id-b.id)[0];
+     if(other){other.hp-=attackDamage(s,e,other)*.5;if(other.hp<=0)kill(s,other);}
+    }
     if(e.type==='swordsman'&&player?.faction==='raksha'&&player.weapons>0)e.cooldown/=1.2;
     if(e.type==='archer'&&active(s.players[e.owner],s.tick)==='deva')e.cooldown*=.5;
     const latest=[...s.events].reverse().find(v=>v.player===target!.owner&&v.kind==='attack');if(target.owner>=0&&(!latest||s.tick-latest.tick>200))event(s,target.owner,'Your empire is under attack.','attack',target);
     if(target.hp<=0)kill(s,target);
-   }}else if(e.kind==='unit'&&e.stance!=='hold')travel(s,e,zombie||s.elevation&&range>2?approach(s,e,target,grid):target,dt,grid);continue;}
+   }}else if(e.kind==='unit'&&e.stance!=='hold')travel(s,e,spot??(zombie||s.elevation&&range>2?approach(s,e,target,grid):target),dt,grid);continue;}
   if(e.kind!=='unit')continue;
   if(['move','attackMove','patrol'].includes(order.kind)&&order.point){
    if(travel(s,e,order.point,dt,grid)){if(order.kind==='patrol'&&order.origin){const p=order.point;order.point=order.origin;order.origin=p;e.path=[];e.pathGoal=undefined;}else combatOrder(e,{kind:'idle'});}
-  }else if(order.kind==='garrison'&&order.target){if(airborne(e)){combatOrder(e,{kind:'idle'});continue;}const b=s.entities[order.target],slots=b?BUILDINGS[b.type as keyof typeof BUILDINGS]?.slots??0:0;if(!b||b.owner!==e.owner||b.garrison.length>=slots){combatOrder(e,{kind:'idle'});continue;}if(adjacentDistance(e,b)<1.7){b.garrison.push(e.id);e.garrisoned=b.id;combatOrder(e,{kind:'idle'});}else travel(s,e,{x:b.x-1,y:b.y+1},dt,grid);}
+  }else if(order.kind==='garrison'&&order.target){if(airborne(e)){combatOrder(e,{kind:'idle'});continue;}const b=s.entities[order.target],boat=b?.type==='transport',room=!b?0:boat?cargoRoom(b):(BUILDINGS[b.type as keyof typeof BUILDINGS]?.slots??0)-b.garrison.length;if(!b||b.owner!==e.owner||room<=0){combatOrder(e,{kind:'idle'});continue;}if(adjacentDistance(e,b)<(boat?2:1.7)){b.garrison.push(e.id);e.garrisoned=b.id;combatOrder(e,{kind:'idle'});}else travel(s,e,boat?b.order.point??b:{x:b.x-1,y:b.y+1},dt,grid);}
   else if(order.kind==='attack')combatOrder(e,{kind:'idle'});
  }
 }
 export function updateConquest(s:GameState,dt:number):void{
  for(const p of s.players){
   if(!p.alive)continue;const cap=s.entities[p.capital];if(!cap||cap.hp>0)continue;
-  const nearby=Object.values(s.entities).filter(e=>military(e)&&!airborne(e)&&!e.garrisoned&&e.hp>0&&distance(e,{x:cap.x+1.5,y:cap.y+1.5})<6);
+  const nearby=actors(s).filter(e=>military(e)&&!airborne(e)&&!naval(e)&&!e.garrisoned&&e.hp>0&&distance(e,{x:cap.x+1.5,y:cap.y+1.5})<6);
   const factions=[...new Set(nearby.map(e=>e.owner))],attackers=factions.filter(id=>hostile(s,id,p.id)&&s.players[id]?.alive);
   if(cap.occupation&&!attackers.includes(cap.occupation.owner))cap.occupation=undefined;
   if(!cap.occupation&&attackers.length&&attackers.every(id=>allied(s,id,attackers[0])))cap.occupation={owner:attackers[0],progress:0};

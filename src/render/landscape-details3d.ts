@@ -1,7 +1,7 @@
 import {BufferGeometry,Color,CylinderGeometry,DoubleSide,Float32BufferAttribute,InstancedMesh,MeshStandardMaterial,Object3D,OctahedronGeometry,Scene} from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {BUILDINGS} from '../sim/definitions';
-import {TERRAIN,terrainHeight} from '../sim/terrain';
+import {TERRAIN,isGroundTerrain,terrainHeight} from '../sim/terrain';
 import type {Position,Snapshot} from '../sim/types';
 
 export type LandscapeKind='reeds'|'lilies'|'flowers'|'ferns';
@@ -30,14 +30,14 @@ export function planLandscapeDetails(s:Snapshot,focus:Position,settlement?:Uint8
  for(const o of offsets){
   if(result.length>=cap)break;
   const x=cx+o.x,y=cy+o.y,i=y*s.size+x;if(!known(x,y)||blocked.has(i))continue;
-  const t=s.terrain[i];if(t===TERRAIN.bridge||t===TERRAIN.ford)continue;
+  const t=s.terrain[i];if(t===TERRAIN.bridge||t===TERRAIN.ford||t>=TERRAIN.road)continue;
   let crossing=false,bankX=0,bankY=0,bank=false;
   for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
    if(!known(x+dx,y+dy))continue;
    const neighbor=s.terrain[(y+dy)*s.size+x+dx];
    if(neighbor===TERRAIN.bridge||neighbor===TERRAIN.ford)crossing=true;
    if(Math.abs(dx)+Math.abs(dy)!==1||bank)continue;
-   if(t===TERRAIN.water?neighbor<TERRAIN.water:neighbor===TERRAIN.water){bank=true;bankX=dx;bankY=dy;}
+   if(t===TERRAIN.water?isGroundTerrain(neighbor):neighbor===TERRAIN.water){bank=true;bankX=dx;bankY=dy;}
   }
   if(crossing)continue;
   const h=hash(x,y);let kind:LandscapeKind;

@@ -7,6 +7,7 @@ import {updateVisibility,population,snapshot} from '../src/sim/visibility';
 import {updateAI} from '../src/sim/ai';
 import {distance} from '../src/sim/types';
 import type {GameState} from '../src/sim/types';
+import {DEPARTURES} from '../src/sim/zombies';
 const game=()=>createGame({opponents:1,difficulty:'normal',seed:42,zombies:true});
 const undead=(s:GameState)=>Object.values(s.entities).filter(e=>e.type==='zombie');
 const night=12000, dawn=26400;
@@ -67,4 +68,26 @@ it('does not invent forest spawns on a map without wood clusters',()=>{
 });
 it('makes the AI defend against visible zombies',()=>{
  const {s,b}=arena(),guard=spawn(s,'unit','spearman',1,{x:b.x-3,y:b.y}),z=spawn(s,'unit','zombie',-2,{x:b.x-6,y:b.y});z.home={x:80,y:80};s.players[1].ai.nextThink=0;updateVisibility(s);updateAI(s);expect(guard.order.kind).toBe('attackMove');expect(guard.order.point).toEqual({x:z.x,y:z.y});
+});
+it('gathers in the forest, warns the city and sends its bands out one after another',()=>{
+ const s=game();for(const e of Object.values(s.entities))if(e.kind==='unit')delete s.entities[e.id];
+ s.tick=night-1;step(s,DEPARTURES[0]-40,false);const cap=s.entities[s.players[0].capital];
+ expect(undead(s).some(z=>z.order.kind==='attack')).toBe(false);expect(s.events.some(e=>e.text.includes('Mara'))).toBe(false);
+ step(s,80,false);expect(s.events.some(e=>e.player===0&&e.text.includes('Mara'))).toBe(true);
+ const marching=undead(s).filter(z=>z.order.kind==='attack');expect(marching.length).toBeGreaterThan(0);expect(marching.every(z=>z.id%3===0)).toBe(true);expect(cap.hp).toBe(cap.maxHp);
+});
+it('shares victims between raiders and turns on the soldier striking them',()=>{
+ const {s}=arena(),pack=[0,1,2].map(i=>spawn(s,'unit','zombie',-2,{x:40+i*.8,y:40.5}));pack.forEach(z=>z.home={x:50,y:55});
+ for(let i=0;i<3;i++)spawn(s,'unit','villager',0,{x:40+i*1.2,y:43.5});step(s,2,false);
+ expect(new Set(pack.map(z=>z.order.target)).size).toBeGreaterThan(1);
+ const archer=spawn(s,'unit','archer',0,{x:40,y:36});archer.order={kind:'attack',target:pack[0].id};step(s,24,false);expect(pack[0].order.target).toBe(archer.id);
+});
+it('sends a badly hurt raider home to recover while a brute fights on',()=>{
+ const {s}=arena(),z=spawn(s,'unit','zombie',-2,{x:19,y:20}),brute=spawn(s,'unit','zombie',-2,{x:19,y:21});z.home={x:12.5,y:20.5};brute.home={x:12.5,y:22.5};brute.maxHp=360;brute.hp=50;z.hp=20;s.entities[s.players[0].capital].cooldown=1e6;
+ step(s,200,false);expect(brute.order.kind).toBe('attack');expect(distance(z,z.home!)).toBeLessThan(3);const hp=z.hp;step(s,200,false);expect(z.hp).toBeGreaterThan(hp);expect(z.order.kind).toBe('idle');
+ z.hp=z.maxHp*.71;step(s,30,false);expect(z.order.kind).toBe('attack');
+});
+it('scales the horde with difficulty',()=>{
+ const count=(difficulty:'easy'|'normal'|'hard')=>{const s=createGame({opponents:1,difficulty,seed:42,zombies:true});s.tick=night-1;step(s,1,false);return undead(s).length;};
+ expect([count('easy'),count('normal'),count('hard')]).toEqual([10,16,20]);
 });

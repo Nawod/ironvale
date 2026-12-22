@@ -18,7 +18,7 @@ test('a worker remembers gathering during construction, saves it, resumes, and c
  const viewport=page.viewportSize()!,zoom=viewport.width<600?.92:1.1;
  const point=(x:number,y:number)=>({x:viewport.width/2+((x-y)*32+160)*zoom,y:viewport.height*(viewport.width<700?.44:.42)+((x+y)*16-624)*zoom});
  const tap=async(p:{x:number;y:number})=>info.project.name==='desktop'?page.mouse.click(p.x,p.y):page.touchscreen.tap(p.x,p.y);
- await openCommands(page,'Orders');await page.getByRole('button',{name:'Gather',exact:true}).click();const tree=point(20,28);tree.y-=30*zoom;await tap(tree);await expect(page.locator('.selection-panel')).toContainText('Gathering');
+ await openCommands(page,'Orders');await page.getByRole('button',{name:'Gather',exact:true}).click();const tree=point(20,28);tree.y-=30*zoom;await tap(tree);await expect(page.locator('.selection-panel')).toContainText('Cutting timber');
  await openCommands(page,'Build');await page.getByRole('button',{name:'Build House',exact:true}).click();await tap(point(22.2,22.2));
  await openCommands(page,'Tasks');const pending=page.getByTestId('worker-tasks');await expect(pending.locator('summary')).toHaveText('1 pending task');await pending.locator('summary').click();await expect(pending.locator('li')).toContainText('Gather woodland');
  const colors=await pending.locator('summary').evaluate(element=>({text:getComputedStyle(element).color,background:getComputedStyle(element.closest('.command-deck')!).backgroundColor}));
@@ -28,7 +28,7 @@ test('a worker remembers gathering during construction, saves it, resumes, and c
  await saveMatch(page);
  const saved=await page.evaluate(async id=>new Promise<any>((resolve,reject)=>{const request=indexedDB.open('ironvale-saves',1);request.onsuccess=()=>{const db=request.result,get=db.transaction('matches').objectStore('matches').get('manual');get.onsuccess=()=>{db.close();resolve(JSON.parse(get.result.text).entities[id].taskQueue);};get.onerror=()=>reject(get.error);};}),worker.id);
  expect(saved[0].order.kind).toBe('gather');
- await expect(page.getByTestId('population')).toContainText('/ 25',{timeout:25000});await expect(page.locator('.selection-panel')).toContainText('Gathering');await expect(pending).toHaveCount(0);
+ await expect(page.getByTestId('population')).toContainText('/ 25',{timeout:25000});await expect(page.locator('.selection-panel')).toContainText('Cutting timber');await expect(pending).toHaveCount(0);
  await openCommands(page,'Orders');await page.getByRole('button',{name:'Move',exact:true}).click();await tap(point(14,22));await openCommands(page,'Tasks');await expect(pending.locator('summary')).toHaveText('1 pending task');
  await page.getByRole('button',{name:'Stop',exact:true}).click();await expect(pending).toHaveCount(0);await expect(page.locator('.selection-panel')).toContainText('Ready');
 });

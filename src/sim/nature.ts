@@ -4,6 +4,7 @@ export const FOOD_SOURCES:Record<FoodSourceType,{name:string;amount:number;speed
  cow:{name:'Wild cattle',amount:260,speed:.8,gatherRate:3.6},
  alpaca:{name:'Alpaca',amount:180,speed:.95,gatherRate:3.6},
  fox:{name:'Fox',amount:100,speed:1.5,gatherRate:3.6},
+ fish:{name:'Fish shoal',amount:450,speed:0,gatherRate:3.4},
  berries:{name:'Fruit bushes',amount:150,speed:0,gatherRate:2.8},
 };
 export const ANIMAL_TYPES:AnimalType[]=['deer','cow','alpaca','fox'];

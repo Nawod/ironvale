@@ -33,11 +33,11 @@ test('campaign setup stays readable and preserves the chosen match options',asyn
  await page.screenshot({path:`test-results/${info.project.name}-readable-menu.png`});
  await page.getByText('Match setup').click();
  await readableControl(page.getByLabel('Computer rivals'),minimum);
- await readableControl(page.getByLabel('Difficulty',{exact:true}),minimum);
+ await readableControl(page.locator('.setup-choice label').filter({hasText:'Hard'}),minimum);
  await readableControl(page.getByLabel('Map seed',{exact:true}),minimum);
  await page.getByLabel('Computer rivals').selectOption('3');
- await page.getByLabel('Difficulty',{exact:true}).selectOption('hard');
- await expect(page.locator('#difficulty-description')).toContainText('Faster decisions');
+ await page.locator('.setup-choice label').filter({hasText:'Hard'}).click();
+ await expect(page.locator('#difficulty-description')).toContainText('Skilled rivals');
  await page.getByLabel('Map seed',{exact:true}).fill('A readable realm');
  await page.getByRole('button',{name:'Learn as you play'}).click();
  await expect(page.locator('.seal-home')).toBeInViewport();

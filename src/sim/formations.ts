@@ -1,11 +1,13 @@
+import {actors} from './roster';
 import {airborne} from './factions';
+import {naval,waterOf} from './naval';
 import type {Entity,Formation,GameState,Position} from './types';
 import {blockedGrid,buildingSize} from './navigation';
 import {seen} from './visibility';
 
 export const FORMATIONS:readonly Formation[]=['line','box','spread'];
 export const validSelection=(ids:unknown):ids is number[]=>Array.isArray(ids)&&ids.length>0&&ids.length<=1000&&ids.every(id=>Number.isSafeInteger(id)&&id>0);
-const role=(e:Entity)=>['ram','trebuchet','cannon'].includes(e.type)?2:['archer','crossbowman','musketeer','rifleman'].includes(e.type)?1:0;
+const role=(e:Entity)=>['ram','trebuchet','cannon'].includes(e.type)?2:['archer','crossbowman','musketeer','rifleman','chakraThrower','boulderHurler'].includes(e.type)?1:0;
 
 /** One flood fill per command, never one path search per soldier. Slots use actual
  * navigation cells, so rounding during travel cannot collapse nearby troops. */
@@ -13,15 +15,22 @@ export function formationDestinations(s:GameState,units:Entity[],destination:Pos
  const result=new Map<number,Position>();
  const flying=units.filter(airborne).sort((a,b)=>a.id-b.id);
  for(const [i,e]of flying.entries())result.set(e.id,{x:Math.max(1.5,Math.min(s.size-1.5,destination.x+(i-(flying.length-1)/2)*1.5)),y:Math.max(1.5,Math.min(s.size-1.5,destination.y))});
- units=units.filter(e=>!airborne(e));if(!units.length)return result;
+ const boats=units.filter(naval);
+ if(boats.length){const {grid}=waterOf(s.terrain,s.size);assignSlots(s.size,boats,destination,grid,grid,result,1.8);}
+ units=units.filter(e=>!airborne(e)&&!naval(e));if(!units.length)return result;
  // Destination orders are returned to the player immediately. Hidden live
  // obstacles must not alter those orders and disclose their current footprints.
  const owner=units[0].owner,known:Record<number,Entity>={};
- for(const e of Object.values(s.entities))if(e.kind==='building'&&seen(s,owner,e))known[e.id]=e;
+ for(const e of actors(s))if(e.kind==='building'&&seen(s,owner,e))known[e.id]=e;
  for(const e of Object.values(s.intel[owner]))if(e.kind==='building'&&!known[e.id])known[e.id]=e;
- const size=s.size,grid=blockedGrid({...s,entities:known},owner),labels=new Int32Array(size*size),queue=new Int32Array(size*size),regions=new Map<number,{minX:number;minY:number;maxX:number;maxY:number;remaining:number}>();
+ const size=s.size,grid=blockedGrid({...s,entities:known},owner);
  const endpoint=grid.slice();
  for(const e of Object.values(known))for(let y=Math.floor(e.y);y<e.y+buildingSize(e);y++)for(let x=Math.floor(e.x);x<e.x+buildingSize(e);x++)if(x>=0&&y>=0&&x<size&&y<size)endpoint[y*size+x]=1;
+ assignSlots(size,units,destination,grid,endpoint,result);
+ return result;
+}
+function assignSlots(size:number,units:Entity[],destination:Position,grid:Uint8Array,endpoint:Uint8Array,result:Map<number,Position>,room=1):void{
+ const labels=new Int32Array(size*size),queue=new Int32Array(size*size),regions=new Map<number,{minX:number;minY:number;maxX:number;maxY:number;remaining:number}>();
  let label=0;
  for(let y=1;y<size-1;y++)for(let x=1;x<size-1;x++){
   const begin=y*size+x;if(grid[begin]||labels[begin])continue;
@@ -40,7 +49,7 @@ export function formationDestinations(s:GameState,units:Entity[],destination:Pos
  for(const formation of FORMATIONS){
   const group=sorted.filter(e=>(e.formation??'line')===formation);if(!group.length)continue;
   const lineWidth=Math.max(8,Math.ceil(Math.sqrt(group.length)*1.7));
-  const columns=formation==='line'?Math.min(lineWidth,Math.max(...[0,1,2].map(r=>group.filter(e=>role(e)===r).length))):Math.ceil(Math.sqrt(group.length)),spacing=formation==='spread'?2.5:1.3;
+  const columns=formation==='line'?Math.min(lineWidth,Math.max(...[0,1,2].map(r=>group.filter(e=>role(e)===r).length))):Math.ceil(Math.sqrt(group.length)),spacing=(formation==='spread'?2.5:1.3)*room;
   const rows=[0,1,2].flatMap(r=>{const members=group.filter(e=>role(e)===r);return Array.from({length:Math.ceil(members.length/columns)},(_,i)=>members.slice(i*columns,(i+1)*columns));});
   rows.forEach((row,r)=>row.forEach((e,c)=>{
    const ideal={x:destination.x+side.x*(c-(row.length-1)/2)*spacing+forward.x*((rows.length-1)/2-r)*spacing,y:destination.y+side.y*(c-(row.length-1)/2)*spacing+forward.y*((rows.length-1)/2-r)*spacing};
@@ -64,5 +73,4 @@ export function formationDestinations(s:GameState,units:Entity[],destination:Pos
    used[best]=1;region!.remaining--;result.set(e.id,{x:best%size+.5,y:Math.floor(best/size)+.5});
   }));
  }
- return result;
 }

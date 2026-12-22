@@ -173,11 +173,19 @@ export class TribalEffects{
   const c=p.style.color,u=age/12,power=wave(u),hit=at(b,0,.99,0);
   if(p.ranged){
    const start=at(a,0,1.31,.64),fly=clamp(age/7);
-   const flight=(v:number)=>{const point=start.clone().lerp(hit,v);point.y+=wave(v)*.21;return point;};
+   const flight=(v:number)=>{const point=start.clone().lerp(hit,v);point.y+=wave(v)*(p.prop==='boulder'?1.5:.21);return point;};
    if(fly<1){
     const tip=flight(fly),tail=at(tip,0,.016,-.67);
+    if(p.prop==='chakra'){
+     const spin=(v:number)=>at(tip,.27*Math.cos(v),.05*Math.sin(v),.27*Math.sin(v));
+     for(let j=0;j<10;j++)this.line(spin(j*tau/10+age),spin((j+1)*tau/10+age),.03,j%2?0xe9c069:0xc9d4d2,this.solid);
+     for(let j=1;j<5;j++)this.dot(flight(clamp(fly-j*.06)),.05-j*.008,0xffb14a);
+    }else if(p.prop==='boulder'){
+     this.line(at(tip,-.2,-.05,0),at(tip,.06,.03,0),.24,0x857b70,this.solid);this.line(at(tip,.2,.06,0),at(tip,-.05,0,0),.22,0x6f665c,this.solid);
+    }else{
     this.line(tail,tip,.022,0x77452a,this.solid);
     this.line(at(tip,0,0,-.14),tip,.048,0xc1b691,this.solid);
+    }
     if(p.magic){
      this.line(tail,tip,.028,c);
      for(let j=0;j<8;j++)this.dot(flight(clamp(fly-j*.052)),.056-j*.006,c);

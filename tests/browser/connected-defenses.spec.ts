@@ -3,7 +3,7 @@ import {createGame,spawn} from '../../src/sim/world';
 import {encodeSave} from '../../src/sim/save';
 import {updateVisibility} from '../../src/sim/visibility';
 import {RTSCamera} from '../../src/render/camera3d';
-import {openCommands} from './hud-helpers';
+import {openCommands,onChart} from './hud-helpers';
 
 async function fixture(page:Page,blocked=false,delayReplies=false){
  await page.addInitScript(delay=>{const root=window as any,Native=Worker;root.__wallReplies=[];root.Worker=class extends Native{
@@ -17,7 +17,7 @@ async function fixture(page:Page,blocked=false,delayReplies=false){
  await page.goto('/');await page.evaluate(text=>new Promise<void>(resolve=>{const r=indexedDB.open('ironvale-saves',1);r.onupgradeneeded=()=>r.result.createObjectStore('matches',{keyPath:'slot'});r.onsuccess=()=>{const db=r.result,tx=db.transaction('matches','readwrite');tx.objectStore('matches').put({slot:'manual',text,date:new Date().toISOString()});tx.oncomplete=()=>{db.close();resolve();};};}),encodeSave(s));
  await page.reload();await page.getByRole('button',{name:'Load saved match',exact:true}).click();await page.getByRole('button',{name:'Resume match',exact:true}).click();await expect(page.locator('[data-testid="battlefield"] canvas')).toHaveAttribute('data-model-detail','ready',{timeout:40000});
  await page.getByRole('button',{name:'Idle villagers',exact:true}).click();
- const map=page.locator('.minimap canvas');if(!await map.isVisible())await page.getByRole('button',{name:'Show minimap',exact:true}).click();const r=(await map.boundingBox())!;await page.mouse.click(r.x+24/s.size*r.width,r.y+24/s.size*r.height);if(await page.getByRole('button',{name:'Close minimap',exact:true}).isVisible())await page.getByRole('button',{name:'Close minimap',exact:true}).click();
+ const map=page.locator('.minimap canvas');if(!await map.isVisible())await page.getByRole('button',{name:'Show minimap',exact:true}).click();const r=(await map.boundingBox())!;await page.mouse.click(onChart(r,{x:24,y:24},s.size).x,onChart(r,{x:24,y:24},s.size).y);if(await page.getByRole('button',{name:'Close minimap',exact:true}).isVisible())await page.getByRole('button',{name:'Close minimap',exact:true}).click();
  await openCommands(page,'Build');
  const camera=new RTSCamera(),viewport=page.viewportSize()!;camera.configure({...viewport,focus:{x:24,y:24},zoom:viewport.width<600?.92:1.1,yaw:Math.PI/4,origin:viewport.width<700?.44:.42});
  return async(x:number,y:number)=>{const p=camera.project({x:x+.5,y:y+.5});if(test.info().project.name==='phone')await page.touchscreen.tap(p.x,p.y);else await page.mouse.click(p.x,p.y);};

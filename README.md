@@ -1,12 +1,10 @@
 # Kingdom Lanka
 
-Choose from **ten Sri Lankan kingdom, colonial and legendary factions** in solo
-and online play. Command war elephants, Yodha champions, musketeers, riflemen,
-cannon or Ravana's legendary Dandu Monara, with faction specialties and distinct
-army/city artwork. This is a cross-era skirmish; legendary elements are labeled.
-Teams, private resources, voice chat and optional neutral night zombies remain.
-[Faction guide and research](docs/kingdom-lanka-design.md) ·
-[Verification](docs/kingdom-lanka-verification.md).
+Lead one of six ancient tribes of Lanka in solo or online play: **Yakka, Raksha,
+Naga, Deva, Giants or Humans**. Each has its own town, elite unit, landmark,
+flagship and tribal gift. Optional **Mara raids** come out of the forest at night.
+Older kingdom matches still load. [Design](docs/superpowers/specs/2026-12-22-age-of-lanka-design.md)
+and [asset credits](THIRD_PARTY_ASSETS.md).
 
 The game was previously called Ironvale. The project folder and old browser
 storage identifiers stay compatible so existing saves and reconnects work.
@@ -16,11 +14,15 @@ An original 3D medieval RTS for your browser, with single-player and server-auth
 
 **Two to eight empires** share one map. Online matches support public matchmaking and private invitation rooms. Single-player supports one to seven computer rivals. Choose free-for-all or online teams of up to four commanders. Teams may have unequal sizes, such as 2 versus 4. There are no time limits. Computer opponents fight each other, use the same resources and fog rules, and can capture cities. The last empire or allied team standing wins.
 
-Choose **Riverlands** for seeded winding rivers, lake chains or stream basins, or
-**Lowlands** for rolling meadows, forests, ridges and occasional lakes. Mountains
-are real raised terrain and block travel; armies use passes and river crossings.
-Construction requires dry, scouted ground with a gentle enough slope. Gold has
-dark host rock and bright exposed yellow ore, distinct from cool-grey stone.
+Six battlefields: **Mahaweli Basin** (rivers and lakes), **Ritigala Forest**,
+**Ruhuna Coast** (an island ringed by sea), **Hanthana Highlands** (cliffs and
+ramps), **Rajarata Tanks** (dry-zone reservoirs) and **Lost City** (jungle, ruins
+and moats). Every city can be reached on foot. New maps also hide a lion rock like
+Sigiriya, wrecked Mara ships with gold beside them, and round relic-house ruins.
+Build a dock where there is open water to fish, carry troops and fight at sea.
+
+Each night the Mara leave in three bands. Some stalk lone villagers, they turn on
+whoever strikes them, and the wounded run home to heal. Their brutes never run.
 
 **Standard / Large / Huge** map sizes work in single-player, private rooms and
 public matchmaking. Large is the default: 160 Ã— 160 tiles for two empires, rising
@@ -149,7 +151,7 @@ Two native oak silhouettes and pine profiles vary the woodland; earlier tree pro
 
 ## AI fairness
 
-AI and humans pay the same costs and use the same gathering, construction, research and training timers. Difficulty changes decision frequency, worker targets and the army size before raids. The AI can build an army earlier through immediate worker assignments and consistent queueing; it receives no extra starting stock or production-speed multiplier. A mirrored-controller test suite and six ordinary 180-second seeded openings found no unexplained resource changes or shortened timers. See [the audit and reproduction steps](docs/ai-fairness-audit.md).
+AI and humans pay the same costs and use the same gathering, construction, research and training timers. Rivals are paced like people: each look at the realm allows only a few economic orders, workforces and armies grow gradually, and attacks come in waves that leave guards at home, turn back when beaten and rest before the next one. Difficulty changes those habits (see `src/sim/ai-pace.ts`); rivals receive no extra starting stock or production-speed multiplier. A mirrored-controller test suite and six ordinary 180-second seeded openings found no unexplained resource changes or shortened timers. See [the audit and reproduction steps](docs/ai-fairness-audit.md).
 
 ## Time, weather and movement
 

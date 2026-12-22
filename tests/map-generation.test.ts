@@ -39,7 +39,7 @@ describe('generated battlefields',()=>{
   for(const s of configs){
    const found=connected(s);expect(s.terrain.every((v,i)=>blocked(v)||i%s.size===0||i%s.size===s.size-1||i<s.size||i>=s.size*(s.size-1)||found[i])).toBe(true);
    const resources=Object.values(s.entities).filter(e=>e.kind==='resource');expect(new Set(resources.map(e=>`${e.x},${e.y}`)).size).toBe(resources.length);
-   for(const e of Object.values(s.entities))expect(blocked(s.terrain[Math.floor(e.y)*s.size+Math.floor(e.x)])).toBe(false);
+   for(const e of Object.values(s.entities))expect(blocked(s.terrain[Math.floor(e.y)*s.size+Math.floor(e.x)]),e.type).toBe(e.type==='fish');
    for(const p of s.players){const cap=s.entities[p.capital],local=resources.filter(e=>Math.hypot(e.x-cap.x,e.y-cap.y)<14);
     expect(local.filter(e=>e.type==='wood')).toHaveLength(18);expect(local.filter(e=>e.type==='gold')).toHaveLength(4);expect(local.filter(e=>e.type==='stone')).toHaveLength(4);expect(local.filter(e=>e.type==='berries')).toHaveLength(2);
     for(let dy=-13;dy<=13;dy++)for(let dx=-13;dx<=13;dx++)if(Math.hypot(dx,dy)<13)expect(terrain.terrainHeight?.(s,cap.x+dx,cap.y+dy)).toBeCloseTo(.2,5);

@@ -2,8 +2,10 @@ import {craft,type Clan} from './tribal-craft';
 import {Carving,bronze,ebony,gold,ivory,light,team} from './yakka-carving';
 import type {BuildingType} from '../sim/types';
 import type {Vec} from './lanka-geometry3d';
+import {carveLandmark,enrichBuilding} from './tribal-landmarks';
 
 export function carveCity(k:Carving,type:BuildingType,reinforced:boolean,age:number,id:Clan|'yakka'='yakka'){
+ if(type==='monument'){carveLandmark(k,id,age);return;}
  const {box,ball,line,mask,curl}=k,signs=[-1,1],pi=Math.PI;
  const style=id==='yakka'?undefined:craft(k,id);
  const timber=style?.post??0x512a18,basalt=style?.stone??0x39383d,sea=style?.cloth??0x085051;
@@ -127,6 +129,25 @@ export function carveCity(k:Carving,type:BuildingType,reinforced:boolean,age:num
    curl(0,2.32,.42,.24);
   });return;
  }
+ if(type==='dock'){
+  const post=timber,out=1.84;
+  // Dry end: a boathouse on a stone quay. Wet end: a planked pier on piles.
+  base(0,-.72,2.8,1.36,.3);pavilion(-.42,-.8,1.62,1.14,.3,.74+.06*age,.5);
+  for(let i=0;i<11;i++)box(i%2?0x9a7347:0x84603a,.12,.3,-.1+i*.18,1.18,.06,.165);
+  for(const a of signs){
+   for(const z of [.12,.95,1.7])line(post,[.12+a*.6,-.02,z],[.12+a*.6,.62,z],.13,.11);
+   for(const z of [.12,.95,1.7])ball(bronze,[.12+a*.6,.64,z],[.16,.1,.16]);
+   for(const [z,to] of [[.12,.95],[.95,1.7]])for(let i=0;i<4;i++){const p=(t:number):Vec=>[.12+a*.6,.56-.12*Math.sin(t*pi/4),z+(to-z)*t/4];line(ivory,p(i),p(i+1),.028);}
+  }
+  // A hoist swings the catch ashore.
+  line(post,[1.12,.3,-.5],[1.12,1.72+.08*age,-.5],.15,.11);line(post,[1.12,1.66+.08*age,-.5],[1.0,1.5+.08*age,.62],.09,.07);line(ebony,[1.12,1,-.5],[1.06,1.55+.08*age,.06],.055);
+  line(ivory,[1.0,1.5+.08*age,.6],[1.0,.92,.6],.022);ball(0x8f7f58,[1.0,.8,.6],[.36,.32,.36]);for(let i=0;i<3;i++)ball(0xa9c2c9,[.94+i*.06,.94,.56+i*.05],[.07,.06,.2]);
+  for(const [x,z] of [[-1.16,.18],[-.86,.3]])line(0x9a6b3c,[x,.02,z],[x,.4,z],.28,.25);
+  box(sea,-.42,.86,-.17,.46,.62,.035);emblem(-.42,.9,-.13,.42);box(team,-.42,.52,-.145,.46,.09,.03);
+  if(age>1){torch(-.42+1.0,-.2,.3);banner(-1.27,1.0,-.12,.27);}
+  if(age>2){for(const a of signs){line(post,[.12+a*.6,.6,out-.14],[.12+a*.6,1.42,out-.14],.09);line(gold,[.12+a*.6,1.42,out-.14],[.12,1.72,out-.14],.07);}emblem(.12,1.42,out-.1,.4);}
+  return;
+ }
  if(type==='capital'||type==='fortress'){
   const fort=type==='fortress',h=fort?1.42:.58,w=fort?3.63:2.85;
   base(0,-.22,w,w-.57,h);stairs(w*.5-.025,1.18,h);
@@ -219,6 +240,7 @@ export function carveCity(k:Carving,type:BuildingType,reinforced:boolean,age:num
  base(0,0,w,w,.29);
  pavilion(0,-.21,w,w*.79,.29,small?.84:1.19,small?.57:.79,!['house','storage'].includes(type));
  banner(-w*.38,small?.88:1.14,front,.29);
+ enrichBuilding(k,id,w,front,small?1.7:2.27,age);
  if(type==='house'||type==='storage'||type==='barracks'){
   box(ebony,0,.76,front-.115,.66,1,.18);
   for(const a of signs)pier(a*.36,front,.28,1.02,.087);
