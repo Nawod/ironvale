@@ -1,4 +1,10 @@
 import {expect,type Page} from '@playwright/test';
+import {toChart} from '../../src/render/minimap-projection';
+
+/** Page coordinates of a map position on the diamond minimap. */
+export function onChart(rect:{x:number;y:number;width:number},point:{x:number;y:number},size:number){
+ const at=toChart(point,size,rect.width);return {x:rect.x+at.x,y:rect.y+at.y};
+}
 
 export async function openCommands(page:Page,tab:'Orders'|'Build'|'Tasks'|'Train'|'Improve'|'Manage'){
  if(await page.locator('main').getAttribute('data-hud-compact')==='true'){

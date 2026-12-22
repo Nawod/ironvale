@@ -1,3 +1,4 @@
+import {MAPS} from '../src/sim/maps';
 import {createElement} from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {afterEach,expect,it,vi} from 'vitest';
@@ -9,7 +10,7 @@ it('shows the authoritative map size and readable dimensions to every room parti
  vi.stubGlobal('location',{search:'',origin:'http://localhost',pathname:'/'});vi.stubGlobal('localStorage',{getItem:()=>''});
  const room:RoomView={code:'ABC234',kind:'private',phase:'lobby',hostId:'host',capacity:8,fillAI:false,difficulty:'normal',seed:42,mapType:'riverlands',mapSize:'huge',players:[{id:'host',name:'Host',seat:0,ready:false,connected:true,controller:'human'},{id:'guest',name:'Guest',seat:1,ready:false,connected:true,controller:'human'}]};
  const guest=renderToStaticMarkup(createElement(OnlineLobby,{state:{status:'connected',id:'guest',room},onClose(){}}));
- expect(guest).toContain('Huge');expect(guest).toContain('256 × 256');expect(guest).toContain('Seeded lakes, winding rivers, hills and mountain passes.');
+ expect(guest).toContain('Huge');expect(guest).toContain('256 × 256');expect(guest).toContain(MAPS.riverlands.summary);
  const host=renderToStaticMarkup(createElement(OnlineLobby,{state:{status:'connected',id:'host',room},onClose(){}}));
  expect(host).toContain('aria-label="Room map size"');expect(host).toContain('value="huge" selected=""');
 });

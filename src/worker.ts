@@ -2,10 +2,11 @@ import {createGame} from './sim/world';
 import {step,command} from './sim/engine';
 import {snapshot} from './sim/visibility';
 import {decodeSave,encodeSave} from './sim/save';
+import {packLayers} from './net/map-layers';
 import type {GameState} from './sim/types';
 import type {SessionMessage} from './net/session';
 let state:GameState|undefined,lastAuto=0;
-const publish=()=>{if(state)postMessage({type:'snapshot',snapshot:snapshot(state)});};
+const publish=()=>{if(state)postMessage({type:'snapshot',snapshot:packLayers(snapshot(state))});};
 onmessage=(e:MessageEvent<SessionMessage>)=>{
  const m=e.data,request=m.type==='command'&&m.requestId!==undefined?{requestId:m.requestId}:{};
  try{

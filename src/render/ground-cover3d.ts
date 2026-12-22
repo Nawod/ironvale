@@ -1,6 +1,6 @@
 import {BufferGeometry,Float32BufferAttribute,MeshStandardMaterial,InstancedMesh,Object3D,Scene,Color,DodecahedronGeometry} from 'three';
 import type {Position,Snapshot} from '../sim/types';
-import {TERRAIN,terrainHeight} from '../sim/terrain';
+import {TERRAIN,isGroundTerrain,terrainHeight} from '../sim/terrain';
 
 /** Bounded cosmetic grass/pebbles; no collision, resources, or unseen information. */
 export class GroundCover {
@@ -19,7 +19,7 @@ export class GroundCover {
   const stamp=`${Math.floor(focus.x/2)}:${Math.floor(focus.y/2)}:${Math.floor(s.tick/10)}:${s.size}`;if(stamp===this.stamp&&this.fog===s.fog&&this.terrain===s.terrain&&this.settlement===settlement)return;this.stamp=stamp;this.fog=s.fog;this.terrain=s.terrain;this.settlement=settlement;
   let grass=0,stone=0;
   for(let dy=-21;dy<=21;dy++)for(let dx=-21;dx<=21;dx++){
-   const x=Math.floor(focus.x)+dx,y=Math.floor(focus.y)+dy;if(x<1||y<1||x>=s.size-1||y>=s.size-1||s.fog[y*s.size+x]!==2||s.terrain[y*s.size+x]>=TERRAIN.water)continue;
+   const x=Math.floor(focus.x)+dx,y=Math.floor(focus.y)+dy;if(x<1||y<1||x>=s.size-1||y>=s.size-1||s.fog[y*s.size+x]!==2||!isGroundTerrain(s.terrain[y*s.size+x])||s.terrain[y*s.size+x]>=TERRAIN.road&&(x*7+y*3)%5!==0)continue;
    const h=(Math.imul(x+31,73856093)^Math.imul(y+53,19349663))>>>0;if(h%3!==0)continue;
    const px=x+.15+(h%701)/1000,py=y+.15+((h>>>10)%701)/1000;
    if((settlement?.[Math.floor(py*4)*s.size*4+Math.floor(px*4)]??0)>50)continue;

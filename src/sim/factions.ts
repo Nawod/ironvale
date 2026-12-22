@@ -1,4 +1,6 @@
 import {arsenal} from './arsenal';
+import {elites} from './elites';
+import {naval,shipName} from './naval';
 import type {BuildingType,Entity,FactionId,TribeId,Player,UnitType} from './types';
 import {BUILDINGS,UNITS} from './definitions';
 import type {BuildingDef,UnitDef} from './definitions';
@@ -37,6 +39,7 @@ export function factionUnitTypes(player:FactionPlayer|undefined,building:Buildin
  const types=[...(BUILDINGS[building].trains??[])],f=player?.faction;if(!f)return types;
  if(isTribe(f)){
   if(building===arsenal[f].building)types.push(arsenal[f].unit);
+  if(building==='monument')types.push(elites[f].unit);
   if(building==='stable')types.push('warElephant');
   if(building==='barracks'&&(f==='giants'||f==='yakka'))types.push('champion');
   if(building==='workshop'&&f==='raksha')types.push('danduMonara');
@@ -57,6 +60,7 @@ export function unitName(type:UnitType,player?:FactionPlayer):string{const f=pla
    if(type==='cavalry')return 'Elephant rider';
    if(type==='heavyCavalry')return 'Elephant lancer';
   }
+  const ship=shipName(type,f);if(ship)return ship;
   if(TRIBES[f].weapon===type)return TRIBES[f].title;
   if(type==='champion')return 'Great Warden';
  }
@@ -83,10 +87,13 @@ export function buildingStats(type:BuildingType,player?:FactionPlayer):BuildingD
  if((f==='giants'||f==='polonnaruwa')&&(base.cost.stone??0)>0)seconds*=.85;
  if(f==='kandy'&&['tower','fortress'].includes(type))hp*=1.15;
  if(f==='portuguese'&&type==='fortress')hp*=1.2;
- return {...base,cost,hp:Math.round(hp),seconds,trains:factionUnitTypes(player,type)};
+ return {...base,name:type==='monument'&&isTribe(f)?elites[f].landmark:base.name,cost,hp:Math.round(hp),seconds,trains:factionUnitTypes(player,type)};
 }
+/** Buildings that belong to the ancient tribes only. */
+export const tribalBuilding=(type:BuildingType):boolean=>type==='monument';
 export function tradeReturn(player?:FactionPlayer):number{return player?.faction==='humans'||player?.faction==='dutch'?80:player?.faction==='jaffna'?75:65;}
 export function populationCost(type:UnitType):number{return UNITS[type].population??1;}
 export function airborne(e:Pick<Entity,'kind'|'type'>):boolean{return e.kind==='unit'&&e.type==='danduMonara';}
 export function flightHeight(e:Pick<Entity,'kind'|'type'>):number{return airborne(e)?3:0;}
-export function canAttack(a:Entity,b:Entity):boolean{return !airborne(b)||(a.kind==='unit'?UNITS[a.type as UnitType].range>2:a.kind==='building'&&(BUILDINGS[a.type as BuildingType].range??0)>2);}
+/** Craft in the air or on the water are out of reach of hand weapons. */
+export function canAttack(a:Entity,b:Entity):boolean{if(a.kind==='unit'&&UNITS[a.type as UnitType].damage<=0)return false;return !airborne(b)&&!naval(b)||(a.kind==='unit'?UNITS[a.type as UnitType].range>2:a.kind==='building'&&(BUILDINGS[a.type as BuildingType].range??0)>2);}

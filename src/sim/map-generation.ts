@@ -1,23 +1,20 @@
 import type {MapSize,MapType,Position} from './types';
 import {isBlockedTerrain,TERRAIN} from './terrain';
+import {noise,seeded,smooth} from './map-noise';
+import {isFrontier} from './maps';
+import {generateFrontier} from './frontier-maps';
 
 export function battlefieldSize(players:number,mapSize:MapSize='large'):number{
  return mapSize==='huge'?256:(mapSize==='standard'?128:160)+Math.floor((players-1)/2)*32;
 }
 export type WaterLayout='meander'|'lake-chain'|'basins';
 export const waterLayout=(seed:number):WaterLayout=>(['meander','lake-chain','basins'] as const)[(seed>>>0)%3];
-function seeded(seed:number):()=>number{let state=(seed>>>0)||1;return()=>{state^=state<<13;state^=state>>>17;state^=state<<5;return (state>>>0)/4294967296;};}
-const smooth=(t:number)=>t*t*(3-2*t);
-function noise(seed:number,x:number,y:number):number{
- const ix=Math.floor(x),iy=Math.floor(y),u=smooth(x-ix),v=smooth(y-iy);
- const hash=(a:number,b:number)=>{let h=Math.imul(a^seed,374761393)^Math.imul(b,668265263);h=Math.imul(h^(h>>>13),1274126177);return ((h^(h>>>16))>>>0)/4294967296;};
- const a=hash(ix,iy)*(1-u)+hash(ix+1,iy)*u,b=hash(ix,iy+1)*(1-u)+hash(ix+1,iy+1)*u;return a*(1-v)+b*v;
-}
 const segmentDistance=(x:number,y:number,a:Position,b:Position)=>{const dx=b.x-a.x,dy=b.y-a.y,t=Math.max(0,Math.min(1,((x-a.x)*dx+(y-a.y)*dy)/(dx*dx+dy*dy||1)));return Math.hypot(x-a.x-t*dx,y-a.y-t*dy);};
 
 /** A pure seeded generator, independent of the later simulation random stream.
  * Heights are mesh vertices; terrain codes describe actual movement obstacles. */
 export function generateBattlefield(size:number,seed:number,mapType:MapType,starts:Position[]):{terrain:number[];elevation:number[]}{
+ if(isFrontier(mapType))return generateFrontier(size,seed,mapType,starts);
  const rng=seeded(seed),terrain=Array<number>(size*size),heights=Array<number>(size*size),stride=size+1;
  const protectedDistance=(x:number,y:number)=>Math.min(...starts.map(p=>Math.hypot(x-p.x,y-p.y)));
  const ridges:Array<{points:Position[];width:number;height:number}>=[];

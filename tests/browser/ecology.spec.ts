@@ -1,13 +1,19 @@
 import {test,expect} from '@playwright/test';
 import {openCommands} from './hud-helpers';
+import {RTSCamera} from '../../src/render/camera3d';
+import {terrainHeight} from '../../src/sim/terrain';
+import type {Snapshot} from '../../src/sim/types';
 
 test('villagers gather fruit bushes into the food stock through map commands',async({page},info)=>{
+ await page.addInitScript(()=>{const root=window as any,Native=Worker;root.Worker=class extends Native{constructor(url:string|URL,options?:WorkerOptions){super(url,options);this.addEventListener('message',e=>{if(e.data.type==='snapshot')root.__realm=e.data.snapshot;});}};});
  await page.goto('/');await page.getByRole('button',{name:'Begin your reign',exact:true}).click();
  await expect(page.locator('[data-testid="battlefield"] canvas')).toHaveAttribute('data-model-detail','ready',{timeout:30000});
  await page.getByRole('button',{name:'Idle villagers',exact:true}).click();await openCommands(page,'Orders');await page.getByRole('button',{name:'Gather',exact:true}).click();
- const viewport=page.viewportSize()!,zoom=viewport.width<600?.92:1.1;
- // Selecting idle villagers centers the first worker at (17,22); bushes are rooted at (14,20).
- const point={x:viewport.width/2+((14-20)*32+160)*zoom,y:viewport.height*(viewport.width<700?.44:.42)+((14+20)*16-624)*zoom-10*zoom};
+ const viewport=page.viewportSize()!,realm=await page.evaluate(()=>(window as any).__realm) as Snapshot;
+ // Selecting idle villagers centers the first one; aim at the bush nearest to it.
+ const worker=realm.entities.find(e=>e.owner===0&&e.type==='villager')!,bush=realm.entities.filter(e=>e.type==='berries').sort((a,b)=>Math.hypot(a.x-worker.x,a.y-worker.y)-Math.hypot(b.x-worker.x,b.y-worker.y))[0];
+ const camera=new RTSCamera();camera.configure({...viewport,focus:worker,zoom:viewport.width<600?.92:1.1,yaw:Math.PI/4,origin:viewport.width<700?.44:.42});
+ const point=camera.project(bush,terrainHeight(realm,bush.x,bush.y)+.2);
  expect(await page.evaluate(p=>document.elementFromPoint(p.x,p.y)?.tagName,point)).toBe('CANVAS');
  if(info.project.name==='desktop')await page.mouse.click(point.x,point.y);else await page.touchscreen.tap(point.x,point.y);
  await expect(page.locator('.order-banner')).toHaveCount(0);

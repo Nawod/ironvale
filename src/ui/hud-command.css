@@ -1,0 +1,141 @@
+/* Diamond chart, hotkeyed build grid, stat chips and the production strip. */
+.app.game-screen .minimap-shell{overflow:visible}
+.game-screen .minimap{position:relative;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}
+.app.game-screen .minimap{padding:0;border:0;background:#120c0a;box-shadow:none}
+.app.game-screen[data-hud-compact=false] .minimap-shell{width:220px;height:220px;left:8px;bottom:8px;padding:0;border:0;background:none;box-shadow:none;pointer-events:none}
+.game-screen[data-hud-compact=false] .minimap-shell:before{content:'';position:absolute;inset:-5px;background:linear-gradient(135deg,#f3cf8a,#80602f 45%,#e8bd70);clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}
+.game-screen[data-hud-compact=false] .minimap-shell:has(:focus-visible):before{background:#f2cf7d}
+.game-screen[data-hud-compact=false] .minimap{pointer-events:auto}
+.app.game-screen .minimap .minimap-north{right:29%;top:25%;border:0;background:none;text-shadow:0 1px 3px #000}
+.app.game-screen[data-hud-compact=false] .command-deck{left:238px}
+.app.game-screen[data-hud-compact=false][data-has-selection=true] .command-deck:not(.collapsed){height:204px;grid-template-columns:310px minmax(0,1fr)}
+.app.game-screen[data-hud-compact=false][data-has-selection=true] .command-deck:not(.collapsed):has(.recruit-batch){height:228px}
+
+.game-screen kbd{font:650 13px/18px var(--body);min-width:18px;height:18px;padding:0 3px;text-align:center;border-radius:2px;color:#ffe6ae;background:#120c0ad9;border:1px solid #b9945a99}
+.game-screen[data-hud-compact=true] kbd{display:none}
+.app.game-screen .asset-button{position:relative}
+.game-screen .asset-button kbd{position:absolute;right:4px;top:4px}
+.app.game-screen .asset-button[data-short=true] .cost{color:#ffab91}
+.game-screen .command-detail{display:none}
+@media(hover:hover) and (min-width:1101px){
+ .game-screen .command-tabs .command-detail{display:flex;align-items:center;gap:14px;margin-left:auto;min-width:0;padding:0 8px;font-size:15px;color:#f4ead4;white-space:nowrap;overflow:hidden}
+ .command-detail strong{font:600 16px var(--display);color:#ffdc9a}.command-detail .cost{display:flex;gap:9px;color:#f8d08a}.command-detail .cost>span{display:flex;align-items:center;gap:4px}.command-detail em{font-style:normal;color:#ffab91}
+ .app.game-screen[data-hud-compact=false] .building-buttons{grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:6px}
+ .app.game-screen[data-hud-compact=false] .building-buttons .asset-button{flex-direction:column;justify-content:center;gap:2px;min-height:65px;padding:3px 4px;text-align:center;font-size:14px}
+ .app.game-screen[data-hud-compact=false] .building-buttons .asset-button>.entity-portrait{width:42px;height:40px;border:0;background:none;box-shadow:none}
+ .app.game-screen[data-hud-compact=false] .building-buttons .asset-button>span{width:100%}
+ .app.game-screen[data-hud-compact=false] .building-buttons .build-name{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ .app.game-screen[data-hud-compact=false] .building-buttons :is(.cost,.duration){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+ .app.game-screen[data-hud-compact=false] .building-buttons .asset-button[data-short=true]>.entity-portrait{filter:grayscale(.65) brightness(.8)}
+}
+.game-screen .stat-chips{display:flex;flex-wrap:wrap;gap:4px 13px;margin:6px 0 0;padding:0;list-style:none;font-size:15px;font-weight:600;color:#fff0cf}
+.stat-chips li{display:flex;align-items:center;gap:5px}.stat-chips svg{color:#e8bd70}.stat-chips li[data-kind=armor] svg{color:#f2cf7d}.stat-chips li[data-kind=range] svg{color:#f2cf7d}
+.game-screen[data-hud-compact=true] .stat-chips{display:none}
+.game-screen .queue{display:flex;flex-wrap:wrap;align-items:center;gap:2px 14px}
+.game-screen .queue>.production-paused{flex-basis:100%}
+.app.game-screen .queue>.queue-item{flex:1 1 230px;min-width:0}
+.app.game-screen .queue .queue-more{display:flex;align-items:center;gap:8px;min-height:36px;padding:0}
+.queue-chips{display:flex;gap:4px}
+.queue-chips>span{position:relative;display:block;width:32px;height:32px;border:1px solid #a98a5473;border-radius:3px;background:#2f201c;overflow:hidden}
+.queue-chips img{width:100%;height:100%;object-fit:contain}
+@media(max-height:520px) and (orientation:landscape){.queue-chips{display:none}}
+.app.game-screen .unload-transport{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:44px;padding:8px 12px;border:1px solid #8a7443;border-radius:3px;background:linear-gradient(#533830,#3b2721);color:#f3e6c4;font:inherit}
+.app.game-screen .unload-transport:enabled:hover{border-color:#e4c481}
+.app.game-screen .unload-transport:disabled{opacity:.6}
+.app.game-screen[data-hud-compact="false"] .selection-panel h2{font-size:18px;overflow-wrap:break-word;text-wrap:balance}
+
+/* Lacquer and petals: one ledger above, one command deck below, nothing boxed twice. */
+.app.game-screen{--hud-panel:#17100df5;--hud-edge:#6a4a34;--hud-wood:none}
+.app.game-screen :is(.hud,.quick-tools,.minimap-shell,.command-deck,.camera-controls,.field-guide,.wall-plan-tray,.gift-cast,.order-banner){background:var(--soot);border-color:#0000;border-radius:0;box-shadow:0 3px 14px #0007}
+.app.game-screen .hud{border:0;overflow:visible;box-shadow:none}
+.app.game-screen .hud:after{content:'';position:absolute;left:0;right:0;top:100%;height:8px;background:var(--petals);background-size:16px 8px;pointer-events:none}
+.app.game-screen .hud-brand{gap:10px}
+.app.game-screen .hud-brand .seal-face{border:0;outline:0;width:42px}
+.app.game-screen .realm-identity b{color:var(--ivory);text-shadow:none}
+.app.game-screen .realm-identity small{color:var(--turmeric)}
+.app.game-screen .resource>svg{filter:none}
+.game-screen .resource .hands{font:600 14px/1.15 var(--body);color:var(--turmeric)}
+.game-screen .resource .hands[data-none=true]{color:#937b63}
+.game-screen[data-hud-compact=true] .resource .hands{display:none}
+.app.game-screen :is(.quick-tools,.hud-tools,.camera-controls) button{border-radius:0}
+.app.game-screen :is(.quick-tools,.hud-tools,.camera-controls) button:enabled:hover{background:var(--soot-3)}
+.app.game-screen :is(.quick-tools,.camera-controls) button[aria-expanded=true]{background:var(--lacquer);color:var(--ivory)}
+.app.game-screen .quick-tools{padding:0}
+.app.game-screen .quick-tools button:nth-child(-n+2):has(span:not(:empty)) span{color:var(--ivory)}
+.app.game-screen .gift-cast{border:0;border-bottom:3px solid var(--line)}
+.app.game-screen .gift-cast b{color:var(--ivory)}
+.app.game-screen .gift-cast svg{color:var(--turmeric)}
+.app.game-screen .gift-cast[aria-pressed=true]{background:var(--lacquer);border-color:var(--turmeric);box-shadow:none}
+.app.game-screen .gift-cast[aria-pressed=true] small{color:var(--ivory)}
+.app.game-screen[data-hud-compact=false]{--ledger-height:54px;--status-height:6px}
+.app.game-screen[data-hud-compact=false] .hud{height:54px;grid-template-columns:190px minmax(0,1fr) 420px}
+.app.game-screen[data-hud-compact=false] .hud-tools{justify-self:end}
+.app.game-screen[data-hud-compact=false] .resource{grid-template-columns:34px auto auto;border-left:0;min-width:96px;padding:0 10px}
+.app.game-screen[data-hud-compact=false] .resource>span{grid-column:2/4}
+.app.game-screen[data-hud-compact=false] .resource>small{color:var(--ash)}
+.app.game-screen[data-hud-compact=false] .realm-strip{left:auto;right:148px;top:0;width:max-content;height:54px;padding:0;gap:16px;border:0;background:none;box-shadow:none;color:var(--ash)}
+.app.game-screen[data-hud-compact=false] .realm-strip>span:first-of-type{display:none}
+.app.game-screen[data-hud-compact=false] .rivals>span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.app.game-screen[data-hud-compact=false] .online-game-tag{max-width:120px;overflow:hidden;text-overflow:ellipsis;display:block}
+.app.game-screen .realm-strip .clock{font-variant-numeric:tabular-nums;color:var(--ivory)}
+@media(min-width:1101px) and (max-width:1330px){
+ .app.game-screen[data-hud-compact=false] .hud{grid-template-columns:150px minmax(0,1fr) 400px;gap:4px}
+ .app.game-screen[data-hud-compact=false] .resource{min-width:0;padding:0 7px;grid-template-columns:28px auto auto;column-gap:6px}
+ .app.game-screen[data-hud-compact=false] .resource>svg{width:28px;height:28px}
+ .app.game-screen[data-hud-compact=false] .resources{gap:2px}
+ .app.game-screen[data-hud-compact=false] :is(.online-game-tag,.rivals){display:none}
+}
+.game-screen[data-hud-compact=false] .minimap-shell:before{background:var(--turmeric)}
+.game-screen[data-hud-compact=false] .minimap-shell:after{content:'';position:absolute;inset:-2px;background:var(--lacquer);clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);z-index:0}
+.app.game-screen[data-hud-compact=false] .minimap-shell .minimap{z-index:1}
+.app.game-screen[data-hud-compact=false][data-has-selection=true] .command-deck{padding-top:8px}
+.app.game-screen[data-has-selection=true] .command-deck:before{content:'';position:absolute;left:0;right:0;top:0;height:8px;background:var(--petals);background-size:16px 8px;transform:scaleY(-1);z-index:2}
+.app.game-screen[data-hud-compact=true][data-has-selection=true] .command-deck:before{display:none}
+.app.game-screen[data-hud-compact=true][data-has-selection=true] .command-deck{border-top:3px solid var(--turmeric)}
+.app.game-screen .selection-panel{background:none}
+.app.game-screen .selection-panel h2{color:var(--ivory);text-shadow:none}
+.app.game-screen .selection-panel>div>small,.app.game-screen .selection-panel p{color:var(--ash)}
+.app.game-screen .selection-panel>.entity-portrait,.app.game-screen .asset-button>.entity-portrait{background:#5b3a2b;border:0;box-shadow:none}
+.app.game-screen[data-hud-compact=false] .command-deck:not(.collapsed) .selection-panel>.entity-portrait{width:96px;height:112px;border-radius:0;outline:0;border-bottom:4px solid var(--turmeric);background:var(--lacquer-deep)}
+.app.game-screen .selection-health{height:9px;background:#3b2a22;border:0}
+.app.game-screen .selection-health::-webkit-meter-bar{background:#3b2a22;border:0;border-radius:0;height:9px}
+.app.game-screen .selection-health::-webkit-meter-optimum-value{background:#7fb354;border-radius:0}
+.app.game-screen :is(.actions-panel,.command-tabs){border-color:#3b2a22}
+.app.game-screen .command-tabs,.app.game-screen .command-content{background:none}
+.app.game-screen .command-tabs button{color:var(--ash);border-radius:0}
+.app.game-screen .command-tabs button:hover{color:var(--ivory)}
+.app.game-screen .command-tabs button[aria-selected=true]{background:var(--lacquer);color:var(--ivory);box-shadow:inset 0 -3px var(--turmeric)}
+.app.game-screen .command-deck :is(.asset-button,.order-buttons button,.management-buttons button,.command-toggle){background:var(--soot-3);border:1px solid #0000;border-radius:2px;box-shadow:none;color:var(--ivory)}
+.app.game-screen .command-deck :is(.asset-button,.order-buttons button,.management-buttons button,.command-toggle):enabled:hover{background:#4b3227;border-color:var(--turmeric)}
+.app.game-screen :is(.asset-button,.order-buttons button):enabled:active{transform:translateY(1px)}
+.app.game-screen .command-deck :is(.asset-button,.order-buttons button).active{background:var(--lacquer);border-color:var(--turmeric)}
+.app.game-screen .command-deck .asset-button:disabled{opacity:1;filter:none;background:#231914;color:#a08c75}
+.app.game-screen .asset-button:disabled>.entity-portrait{filter:grayscale(.9) brightness(.7)}
+.app.game-screen .command-deck .command-toggle{background:none}
+.game-screen kbd{background:#0c0705c9;border:0;color:var(--ash)}
+.app.game-screen .asset-button:disabled kbd{color:#8b7762}
+.app.game-screen .queue{border-color:#3b2a22}
+.app.game-screen .queue .queue-item{background:none}
+.app.game-screen .queue-chips>span{border:0;background:var(--soot-3)}
+.app.game-screen .queue progress{appearance:none;height:8px;border:0;background:#3b2a22}
+.app.game-screen .queue progress::-webkit-progress-bar{background:#3b2a22}
+.app.game-screen .queue progress::-webkit-progress-value{background:var(--turmeric)}
+.app.game-screen .queue progress::-moz-progress-bar{background:var(--turmeric)}
+@media(hover:hover) and (min-width:1101px){
+ .app.game-screen[data-hud-compact=false] .building-buttons .build-name{white-space:normal;line-height:1.05;text-wrap:balance}
+ .app.game-screen[data-hud-compact=false] .building-buttons .asset-button{min-height:67px;font-size:14px;padding:2px 3px 4px;gap:0}
+ .app.game-screen[data-hud-compact=false] .building-buttons .asset-button>.entity-portrait{width:38px;height:36px;background:none}
+}
+.app.game-screen .event-feed button{border:0;border-left:4px solid var(--turmeric);border-radius:0;background:var(--lacquer);color:var(--ivory);font-weight:600}
+.app.game-screen .raid-watch{border:0;border-left:4px solid var(--turmeric);border-radius:0;background:var(--lacquer);color:var(--ivory)}
+.app.game-screen .zombie-phase{color:#ff9d7a}
+.app.game-screen[data-hud-compact=false][data-has-selection=true] .command-deck:not(.collapsed){height:174px}
+.app.game-screen[data-hud-compact=false][data-has-selection=true] .command-deck:not(.collapsed):has(.building-buttons,.queue){height:214px}
+.app.game-screen[data-hud-compact=false][data-has-selection=true] .command-deck:not(.collapsed):has(.recruit-batch){height:232px}
+.app.game-screen[data-hud-compact=false] .command-content:has(.building-buttons){padding:7px 10px 4px;overflow-y:auto}
+.app.game-screen .recruit-batch{border:0;background:none}
+.app.game-screen .asset-loading-status{background:var(--soot);border:0;border-bottom:3px solid var(--turmeric);border-radius:0;color:var(--ash)}
+/* A phone on its side has little height: the tribe's power rests in the empty middle of the bottom bar. */
+@media(max-height:520px) and (orientation:landscape){
+ .app.game-screen[data-hud-compact=true]:not([data-commands-open=true]) .gift-cast{top:auto;bottom:0;left:36%;z-index:12;box-shadow:none;border-bottom:0}
+}

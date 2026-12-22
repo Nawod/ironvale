@@ -1,6 +1,9 @@
+import {actors} from './roster';
 import {footprintInMap} from './terrain';
+import {canHarvest,harborBody,isFish,isShip,naval} from './naval';
+import {bodyOf,canBoard,cargoRoom,launchPoint,pickupPoint,unload,updateFishing} from './shipping';
 import {active,invokeGift} from './gifts';
-import {airborne,buildingStats,canAttack,factionUnitTypes,populationCost,tradeReturn,unitStats} from './factions';
+import {airborne,buildingStats,canAttack,factionUnitTypes,populationCost,tradeReturn,tribalBuilding,unitStats,isTribe} from './factions';
 import type { Command, Entity, GameState, Position, Resources, Resource, UnitType } from './types';
 import { BUILDINGS, UNITS, AGE_COSTS, wallUpgrade } from './definitions';
 import { capacity, population, seen } from './visibility';
@@ -32,7 +35,7 @@ export function applyCommand(s:GameState,c:Command):string|null {
  }
  if(c.type==='rally'||c.type==='clearRally'){
   const b=Number.isSafeInteger(c.building)&&c.building>0?owned(c.building):undefined;
-  if(!b||b.kind!=='building'||b.hp<=0||b.progress!==1||!BUILDINGS[b.type as keyof typeof BUILDINGS]?.trains?.length)return 'Select a completed production building you own.';
+  if(!b||b.kind!=='building'||b.hp<=0||b.progress!==1||!factionUnitTypes(p,b.type as keyof typeof BUILDINGS).length)return 'Select a completed production building you own.';
   if(c.type==='clearRally'){b.rally=undefined;return null;}
   if(!c.point||!bounds(s,c.point))return 'Choose a rally point within the map.';
   if(c.target!==undefined&&(!Number.isSafeInteger(c.target)||c.target<1||!rallySource(s,p.id,s.entities[c.target])))return 'Choose a visible resource or your completed farm.';
@@ -40,12 +43,15 @@ export function applyCommand(s:GameState,c:Command):string|null {
  }
  if(c.type==='build'){
   const d=BUILDINGS[c.building]&&buildingStats(c.building,p);if(!d||c.building==='capital'||c.building==='outpost')return 'Use your original town center.';
+  if(tribalBuilding(c.building)&&!isTribe(p.faction))return 'Only the ancient tribes can raise this building.';
   if(p.age<d.age)return 'Advance your empire to unlock this building.';
+  if(c.building==='monument'&&actors(s).some(e=>e.type==='monument'&&e.owner===p.id&&e.hp>0))return 'Your tribe already has its landmark.';
   const point={x:Math.floor(c.point.x),y:Math.floor(c.point.y)};
   const workers=[...new Set(c.workers)].map(owned).filter((e):e is Entity=>!!e&&e.type==='villager'&&!e.garrisoned);
   if(!workers.length)return 'Select a villager to build.';
   if(!footprintInMap(s.size,point.x,point.y,d.size))return 'Choose clear land for this building.';
   for(let y=point.y;y<point.y+d.size;y++)for(let x=point.x;x<point.x+d.size;x++)if(!s.visible[c.player][y*s.size+x])return 'Scout this land before building.';
+  if(c.building==='dock'&&!harborBody(s.terrain,s.size,point.x,point.y,d.size))return 'Place the dock on land touching a lake, river or the sea.';
   if(!canPlace(s,c.building,point))return 'Choose clear land for this building.';
   const wallPlans=c.building==='palisade'||c.building==='wall'?workers.map(w=>wallWorkerPlan(s,w,[s.nextId])):undefined;
   if(wallPlans?wallPlans.some(w=>pendingTaskCount(w)>MAX_WORKER_TASKS):workers.some(w=>!canAssignTask(w,{kind:'build',target:s.nextId})))return 'Worker task list is full. Finish tasks or use Stop to clear it.';
@@ -64,7 +70,7 @@ export function applyCommand(s:GameState,c:Command):string|null {
   const count=c.count===undefined?1:c.count;if(!Number.isSafeInteger(count)||count<1||count>MAX_RECRUIT_BATCH)return 'Choose a recruitment batch of 1 to 5 units.';
   const b=owned(c.building),d=UNITS[c.unit]&&unitStats(c.unit,p);if(!b||b.kind!=='building'||b.progress<1||b.hp<=0)return 'Select a completed building you own.';
   if(!d||!factionUnitTypes(p,b.type as keyof typeof BUILDINGS).includes(c.unit)||p.age<d.age)return 'This troop is not available here yet.';
-  const queued=Object.values(s.entities).filter(e=>e.owner===c.player).reduce((n,e)=>n+e.queue.filter(q=>q.kind==='unit').reduce((sum,q)=>sum+populationCost(q.unit!),0),0);
+  const queued=actors(s).filter(e=>e.owner===c.player).reduce((n,e)=>n+e.queue.filter(q=>q.kind==='unit').reduce((sum,q)=>sum+populationCost(q.unit!),0),0);
   if(population(s,c.player)+queued+count*populationCost(c.unit)>capacity(s,c.player))return 'Build houses for more population.';
   if(b.queue.length+count>8)return 'The production queue is full.';
   if(!pay(s,c.player,scaledCost(d.cost,count)))return 'Not enough resources.';
@@ -75,28 +81,28 @@ export function applyCommand(s:GameState,c:Command):string|null {
   if(c.research==='age'){
    if(b.id!==p.capital||p.age===3)return 'Advance at your original town center.';
    const required=p.age===1?['barracks','storage']:['smithy','market'];
-   if(!required.every(t=>Object.values(s.entities).some(e=>e.owner===p.id&&e.type===t&&e.progress===1)))return `Build ${required.join(' and ')} first.`;
+   if(!required.every(t=>actors(s).some(e=>e.owner===p.id&&e.type===t&&e.progress===1)))return `Build ${required.join(' and ')} first.`;
   }else if(b.type!=='smithy'||p[c.research]>=p.age-1)return 'This upgrade is not available.';
-  if(Object.values(s.entities).some(e=>e.owner===p.id&&e.queue.some(q=>q.kind===c.research)))return 'That research is already underway.';
+  if(actors(s).some(e=>e.owner===p.id&&e.queue.some(q=>q.kind===c.research)))return 'That research is already underway.';
   const cost=c.research==='age'?AGE_COSTS[p.age]:{food:100*(p[c.research]+1),gold:80*(p[c.research]+1)};
   if(!pay(s,p.id,cost))return 'Not enough resources.';
   const seconds=c.research==='age'?45:30;b.queue.push({kind:c.research,remaining:seconds,total:seconds,cost});return null;
  }
  if(c.type==='trade'){
   if(!['food','wood','stone','gold'].includes(c.sell)||!['food','wood','stone','gold'].includes(c.buy)||c.sell===c.buy)return 'Choose two different resources.';
-  if(!Object.values(s.entities).some(e=>e.owner===p.id&&e.type==='market'&&e.progress===1&&e.hp>0))return 'Build a market to exchange resources.';
+  if(!actors(s).some(e=>e.owner===p.id&&e.type==='market'&&e.progress===1&&e.hp>0))return 'Build a market to exchange resources.';
   if(!pay(s,p.id,{[c.sell]:100}))return 'You need 100 resources to exchange.';p.resources[c.buy]+=tradeReturn(p);return null;
  }
  if(c.type==='rebuild'){
   const cap=s.entities[p.capital],workers=[...new Set(c.workers)].map(owned).filter((e):e is Entity=>!!e&&e.type==='villager');
   if(!cap||cap.hp>0||!workers.length)return 'Select villagers to rebuild your fallen capital.';
-  if(Object.values(s.entities).some(e=>e.kind==='unit'&&hostile(s,p.id,e.owner)&&e.type!=='villager'&&!airborne(e)&&Math.hypot(e.x-cap.x,e.y-cap.y)<6))return 'Clear enemy soldiers from your capital first.';
+  if(actors(s).some(e=>e.kind==='unit'&&hostile(s,p.id,e.owner)&&e.type!=='villager'&&!airborne(e)&&!naval(e)&&Math.hypot(e.x-cap.x,e.y-cap.y)<6))return 'Clear enemy soldiers from your capital first.';
   if(workers.some(w=>!canAssignTask(w,{kind:'build',target:cap.id})))return 'Worker task list is full. Finish tasks or use Stop to clear it.';
   if(!pay(s,p.id,buildingStats('capital',p).cost))return 'Not enough resources to rebuild.';
   cap.hp=1;cap.progress=0;cap.occupation=undefined;for(const w of workers)assignTask(s,w,{kind:'build',target:cap.id});return null;
  }
  if(c.type==='ungarrison'){
-  const b=owned(c.building);if(!b)return 'Select your own building.';const point=garrisonExit(s,b);if(!point&&b.garrison.length)return 'Clear space around this building before ungarrisoning.';for(const id of b.garrison){const e=s.entities[id];if(e&&point){e.garrisoned=undefined;e.x=point.x;e.y=point.y;assign(e,{kind:'idle'});}}b.garrison=[];return null;
+  const b=owned(c.building);if(!b)return 'Select your own building.';if(b.type==='transport')return unload(s,b);const point=garrisonExit(s,b);if(!point&&b.garrison.length)return 'Clear space around this building before ungarrisoning.';for(const id of b.garrison){const e=s.entities[id];if(e&&point){e.garrisoned=undefined;e.x=point.x;e.y=point.y;assign(e,{kind:'idle'});}}b.garrison=[];return null;
  }
  if(c.type==='stance'){for(const id of c.ids){const e=owned(id);if(e?.kind==='unit'){e.stance=c.stance;e.home={x:e.x,y:e.y};}}return null;}
  if(c.type==='order'){
@@ -111,14 +117,16 @@ export function applyCommand(s:GameState,c:Command):string|null {
   if(c.order.kind==='attack'&&(!target||!hostile(s,p.id,target.owner)||target.hp<=0))return 'Choose a living enemy target.';
   if(c.order.kind==='gather'&&(!target||target.kind!=='resource'&&!(target.type==='farm'&&target.owner===p.id&&target.progress===1)))return 'Choose a resource or your completed farm.';
   if(['build','repair','garrison'].includes(c.order.kind)&&target?.owner!==p.id)return 'Choose your own building.';
+  if(c.order.kind==='gather'&&isFish(target!)&&!units.some(e=>e.type==='fishingBoat'))return 'Only fishing boats can net fish. Train them at a dock.';
+  if(c.order.kind==='garrison'&&target!.type==='transport')return boardTransport(s,units,target!);
   if(['build','repair'].includes(c.order.kind)&&target?.kind!=='building')return 'Choose your own building.';
   if(c.order.kind==='build'&&target!.progress>=1)return 'That building is already complete. Use repair for damage.';
   if(c.order.kind==='repair'&&target!.progress<1)return 'Finish construction before repairing this building.';
-  if(c.order.kind==='garrison'&&(!target||!BUILDINGS[target.type as keyof typeof BUILDINGS]?.slots||target.progress<1))return 'Garrison in a completed tower or fortress.';
+  if(c.order.kind==='garrison'&&(!target||!BUILDINGS[target.type as keyof typeof BUILDINGS]?.slots||target.progress<1))return 'Garrison in a completed tower or fortress, or board a transport.';
   if(c.order.kind==='repair'&&target?.hp===0)return 'Use rebuild to restore your capital.';
-  const military=units.filter(e=>e.type!=='villager'),slots=c.order.point&&['move','attackMove','patrol'].includes(c.order.kind)&&military.length>1?formationDestinations(s,military,c.order.point):new Map<number,Position>();
+  const military=units.filter(e=>e.type!=='villager'),slots=c.order.point&&['move','attackMove','patrol'].includes(c.order.kind)&&(military.length>1||military.some(naval))?formationDestinations(s,military,c.order.point):new Map<number,Position>();
   const columns=Math.ceil(Math.sqrt(units.length)),assignments=units.flatMap((e,index)=>{
-   if(['gather','build','repair'].includes(c.order.kind)&&e.type!=='villager'||c.order.kind==='garrison'&&(e.type==='villager'||airborne(e))||c.order.kind==='attack'&&target&&!canAttack(e,target))return [];
+   if(['build','repair'].includes(c.order.kind)&&e.type!=='villager'||c.order.kind==='gather'&&(!canHarvest(e,target!)||e.type==='fishingBoat'&&bodyOf(s,e)!==bodyOf(s,target!))||c.order.kind==='garrison'&&(e.type==='villager'||!canBoard(e))||c.order.kind==='attack'&&target&&!canAttack(e,target))return [];
    const point=slots.get(e.id)??(c.order.point&&units.length>1?{x:Math.max(1,Math.min(s.size-2,c.order.point.x+(index%columns-(columns-1)/2)*1.15)),y:Math.max(1,Math.min(s.size-2,c.order.point.y+(Math.floor(index/columns)-(Math.ceil(units.length/columns)-1)/2)*1.15))}:c.order.point);
    return [{e,order:{...c.order,point,origin:c.order.kind==='patrol'?{x:e.x,y:e.y}:undefined}}];
   });
@@ -126,6 +134,17 @@ export function applyCommand(s:GameState,c:Command):string|null {
   if(assignments.some(({e,order})=>!canAssignTask(e,order)))return 'Worker task list is full. Finish tasks or use Stop to clear it.';
   for(const {e,order}of assignments)assignTask(s,e,order);return null;
  }return 'Unknown command.';
+}
+/** Passengers walk to the shore while their boat comes in to meet them. */
+function boardTransport(s:GameState,units:Entity[],boat:Entity):string|null{
+ const party=units.filter(canBoard).slice(0,cargoRoom(boat));
+ if(!units.some(canBoard))return 'Only land units can board a transport.';
+ if(!party.length)return 'This transport is full.';
+ const meet=pickupPoint(s,boat,{x:party.reduce((n,e)=>n+e.x,0)/party.length,y:party.reduce((n,e)=>n+e.y,0)/party.length});
+ if(!meet)return 'This transport cannot reach a shore here.';
+ if(Math.hypot(meet.x-boat.x,meet.y-boat.y)>.8)assign(boat,{kind:'move',point:meet});
+ for(const e of party){e.taskQueue=undefined;assignTask(s,e,{kind:'garrison',target:boat.id});}
+ return null;
 }
 function rallySource(s:GameState,owner:number,target:Entity|undefined):boolean{
  return !!target&&seen(s,owner,target)&&target.hp>0&&target.amount>0&&!!harvestedResource(target)&&(target.kind==='resource'||target.kind==='building'&&target.type==='farm'&&target.owner===owner&&target.progress===1);
@@ -135,20 +154,24 @@ function nextConstruction(s:GameState,w:Entity):void{
  assign(w,id?{kind:'build',target:id}:{kind:'idle'});if(id&&queue.length)w.buildQueue=queue;
 }
 function dropoff(s:GameState,w:Entity,dt:number,grid:Uint8Array):boolean {
- const stores=Object.values(s.entities).filter(e=>e.owner===w.owner&&e.kind==='building'&&['capital','storage','outpost'].includes(e.type)&&e.hp>0&&e.progress===1).sort((a,b)=>adjacentDistance(w,a)-adjacentDistance(w,b));
+ const stores=actors(s).filter(e=>e.owner===w.owner&&e.kind==='building'&&['capital','storage','outpost'].includes(e.type)&&e.hp>0&&e.progress===1).sort((a,b)=>adjacentDistance(w,a)-adjacentDistance(w,b));
  const b=stores[0];if(!b){resumeWithoutStore(s,w);return false;}
  if(adjacentDistance(w,b)<1.6){if(w.carry){s.players[w.owner].resources[w.carry.resource]+=w.carry.amount;w.carry=undefined;}w.order.returning=false;w.path=[];w.pathGoal=undefined;return true;}
  travel(s,w,approach(s,w,b,grid),dt,grid);return false;
 }
 export function updateEconomy(s:GameState,dt:number,grids:Uint8Array[]):void{
- for(const e of Object.values(s.entities)){
+ for(const e of actors(s)){
   if(e.kind==='building'&&e.hp>0&&e.progress===1&&e.queue.length){const q=e.queue[0];if(q.kind==='unit'&&population(s,e.owner)+populationCost(q.unit!)>capacity(s,e.owner))continue;q.remaining-=dt*(q.kind==='unit'&&active(s.players[e.owner],s.tick)==='humans'?2:1);if(q.remaining>0)continue;
-   if(q.kind==='unit'){const grid=grids[e.owner];let point:Position|undefined;const n=BUILDINGS[e.type as keyof typeof BUILDINGS].size;for(let r=1;r<=5&&!point;r++){const exits:Position[]=[];for(let dx=-r;dx<=n+r;dx++)for(let dy=-r;dy<=n+r;dy++){if(dx!==-r&&dx!==n+r&&dy!==-r&&dy!==n+r)continue;const x=Math.floor(e.x+dx),y=Math.floor(e.y+dy);if(bounds(s,{x,y})&&!grid[y*s.size+x]&&!Object.values(s.entities).some(v=>(v.kind==='unit'&&!v.garrisoned||v.kind==='resource'&&v.amount>0)&&Math.floor(v.x)===x&&Math.floor(v.y)===y))exits.push({x:x+.5,y:y+.5});}exits.sort((a,b)=>(b.x+b.y)-(a.x+a.y)||Math.abs((a.x-e.x)-(a.y-e.y))-Math.abs((b.x-e.x)-(b.y-e.y)));point=exits[0];}if(!point)continue;const unit=spawn(s,'unit',q.unit as UnitType,e.owner,point);if(unit.type!=='villager')unit.home=point;
-    if(e.rally)assignTask(s,unit,unit.type==='villager'&&rallySource(s,e.owner,s.entities[e.rally.target??0])?{kind:'gather',target:e.rally.target}:{kind:'move',point:{...e.rally.point}});
+   if(q.kind==='unit'){const grid=grids[e.owner],ship=isShip(q.unit!);let point:Position|undefined=ship?launchPoint(s,e):undefined;const n=BUILDINGS[e.type as keyof typeof BUILDINGS].size;for(let r=1;r<=5&&!point&&!ship;r++){const exits:Position[]=[];for(let dx=-r;dx<=n+r;dx++)for(let dy=-r;dy<=n+r;dy++){if(dx!==-r&&dx!==n+r&&dy!==-r&&dy!==n+r)continue;const x=Math.floor(e.x+dx),y=Math.floor(e.y+dy);if(bounds(s,{x,y})&&!grid[y*s.size+x]&&!Object.values(s.entities).some(v=>(v.kind==='unit'&&!v.garrisoned||v.kind==='resource'&&v.amount>0)&&Math.floor(v.x)===x&&Math.floor(v.y)===y))exits.push({x:x+.5,y:y+.5});}exits.sort((a,b)=>(b.x+b.y)-(a.x+a.y)||Math.abs((a.x-e.x)-(a.y-e.y))-Math.abs((b.x-e.x)-(b.y-e.y)));point=exits[0];}if(!point)continue;const unit=spawn(s,'unit',q.unit as UnitType,e.owner,point);if(unit.type!=='villager')unit.home=point;
+    if(e.rally){
+     const source=s.entities[e.rally.target??0],works=rallySource(s,e.owner,source)&&canHarvest(unit,source)&&(!ship||bodyOf(s,unit)===bodyOf(s,source));
+     assignTask(s,unit,works?{kind:'gather',target:source.id}:{kind:'move',point:ship?formationDestinations(s,[unit],e.rally.point).get(unit.id)!:{...e.rally.point}});
+    }
    }else if(q.kind==='wall'){const d=wallUpgrade(e);if(d){const health=e.hp/e.maxHp;e.type='wall';if(d.age===3)e.wallTier=3;e.maxHp=d.hp;e.hp=Math.min(1,health)*d.hp;event(s,e.owner,`${d.name} completed.`,'complete',e);}}
    else if(q.kind==='age'){s.players[e.owner].age=(s.players[e.owner].age+1)as 2|3;event(s,e.owner,'Your empire has advanced. New buildings and troops are available.','complete');}
    else{s.players[e.owner][q.kind]++;event(s,e.owner,`${q.kind==='weapons'?'Weapons':'Armor'} upgraded.`,'complete');}e.queue.shift();
   }
+  if(e.type==='fishingBoat'&&e.hp>0){updateFishing(s,e,dt);continue;}
   if(e.kind!=='unit'||e.type!=='villager'||e.garrisoned)continue;
   if(e.order.kind==='idle')resumeWorkerTask(s,e);
   const o=e.order,target=o.target?s.entities[o.target]:undefined;
@@ -159,7 +182,7 @@ export function updateEconomy(s:GameState,dt:number,grids:Uint8Array[]):void{
   if(o.kind==='gather'){
    const resource=harvestedResource(target);if(!resource){assign(e,{kind:'idle'});continue;}
    if(e.carry&&(e.carry.amount>=15||o.returning||e.carry.resource!==resource||target.amount<=0)){o.returning=true;dropoff(s,e,dt,grids[e.owner]);continue;}
-   if(target.amount<=0){if(resumeWorkerTask(s,e))continue;if(target.type==='farm'&&pay(s,e.owner,{wood:35})){target.amount=900;event(s,e.owner,'A farm has been replanted.');}else{const another=Object.values(s.entities).filter(r=>r.kind==='resource'&&harvestedResource(r)===resource&&r.amount>0&&seen(s,e.owner,r)).sort((a,b)=>Math.hypot(a.x-e.x,a.y-e.y)-Math.hypot(b.x-e.x,b.y-e.y))[0];assign(e,another?{kind:'gather',target:another.id}:{kind:'idle'});continue;}}
+   if(target.amount<=0){if(resumeWorkerTask(s,e))continue;if(target.type==='farm'&&pay(s,e.owner,{wood:35})){target.amount=900;event(s,e.owner,'A farm has been replanted.');}else{const another=Object.values(s.entities).filter(r=>r.kind==='resource'&&!isFish(r)&&harvestedResource(r)===resource&&r.amount>0&&seen(s,e.owner,r)).sort((a,b)=>Math.hypot(a.x-e.x,a.y-e.y)-Math.hypot(b.x-e.x,b.y-e.y))[0];assign(e,another?{kind:'gather',target:another.id}:{kind:'idle'});continue;}}
    if(adjacentDistance(e,target)>1.4){travel(s,e,target,dt,grids[e.owner]);continue;}
    const rate=FOOD_SOURCES[target.type as FoodSourceType]?.gatherRate??(resource==='food'?3.6:2.8),n=Math.min(dt*rate,target.amount,15-(e.carry?.amount??0));target.amount-=n;if(!e.carry)e.carry={resource,amount:0};e.carry.amount+=n;if(e.carry.amount>=14.999)o.returning=true;
   }else{

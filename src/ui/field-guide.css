@@ -1,4 +1,4 @@
-.game-screen .field-guide{position:absolute;z-index:19;top:calc(var(--ledger-height) + var(--status-height) + 12px);left:50%;transform:translateX(-50%);display:flex;align-items:center;max-width:calc(100vw - 18px);width:max-content;color:#fff4d1;background:linear-gradient(115deg,#102e2cfa,#19241ffa);border:1px solid #dfb65f;border-radius:12px;box-shadow:0 5px 22px #07160966;padding:3px}
+.game-screen .field-guide{position:absolute;z-index:19;top:calc(var(--ledger-height) + var(--status-height) + 12px);left:50%;transform:translateX(-50%);display:flex;align-items:center;max-width:calc(100vw - 18px);width:max-content;color:#fff4d1;background:linear-gradient(115deg,#251814fa,#231915fa);border:1px solid #dfb65f;border-radius:12px;box-shadow:0 5px 22px #110b0966;padding:3px}
 .game-screen .field-guide button{min-width:44px;min-height:44px;display:flex;align-items:center;justify-content:center;gap:6px;color:#ffd87e;border:0;background:none;border-radius:8px}
 .game-screen .field-guide button:hover{background:#fcd97824}
 .field-guide div{padding:4px 7px;min-width:0;max-width:285px}

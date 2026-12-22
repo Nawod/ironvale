@@ -49,9 +49,9 @@ export class BattleEffects {
   for(const [id,origin]of this.origins)if(tick-origin.tick>=20)this.origins.delete(id);
  }
  add(e:Pick<Entity,'id'|'type'|'attackFx'>,point:Position,height:number,targetHeight=0):void{
-  if(this.disposed||!e.attackFx||!['archer','crossbowman','trebuchet','tower','fortress','capital','musketeer','rifleman','cannon','danduMonara'].includes(e.type))return;
+  if(this.disposed||!e.attackFx||!['archer','crossbowman','trebuchet','tower','fortress','capital','musketeer','rifleman','cannon','danduMonara','warBoat','flagship'].includes(e.type))return;
   const age=this.tick-e.attackFx.tick;if(age<0||age>=20)return;
-  const gun=e.type==='musketeer'||e.type==='rifleman',cannon=e.type==='cannon',aircraft=e.type==='danduMonara',siege=e.type==='trebuchet';
+  const gun=e.type==='musketeer'||e.type==='rifleman',cannon=e.type==='cannon',aircraft=e.type==='danduMonara',siege=e.type==='trebuchet'||e.type==='flagship';
   const pool=gun?this.bullets:cannon?this.balls:aircraft?this.bolts:siege?this.stones:this.arrows;if(pool.count>=this.limit)return;
   let origin=this.origins.get(e.id);if(!origin||origin.tick!==e.attackFx.tick){
    const reach=gun?.86:cannon?1.1:0,dx=e.attackFx.x-point.x,dz=e.attackFx.y-point.y,length=Math.hypot(dx,dz)||1;

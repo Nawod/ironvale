@@ -1,3 +1,4 @@
+import {actors} from './roster';
 import {airborne,unitStats} from './factions';
 import type { Entity, GameState, Position } from './types';
 import { distance } from './types';
@@ -6,10 +7,11 @@ import {allied} from './teams';
 import {environmentFor} from './environment';
 import {FOOD_SOURCES} from './nature';
 import type {FoodSourceType} from './types';
-import {footprintInMap,canBuildOnTerrain,isBlockedTerrain} from './terrain';
+import {footprintInMap,isBlockedTerrain} from './terrain';
+import {buildableSite,naval,waterOf} from './naval';
 const navigationCache=new WeakMap<GameState,{signature:string;terrain:number[];grids:Uint8Array[]}>();
 export function navigationGrids(s:GameState):Uint8Array[]{
- const buildings=Object.values(s.entities).filter(e=>e.kind==='building'&&e.type!=='farm');
+ const buildings=actors(s).filter(e=>e.kind==='building'&&e.type!=='farm');
  const signature=s.size+'|'+s.players.map(p=>p.team??`p${p.id}`).join(',')+'|'+buildings.map(e=>`${e.id}:${e.type}:${e.x}:${e.y}:${e.owner}`).join('|');
  const prior=navigationCache.get(s);if(prior?.signature===signature&&prior.terrain===s.terrain)return prior.grids;
  const shared=new Map<string,Uint8Array>(),grids=[...s.players.map(p=>p.id),-1].map(owner=>{const key=owner<0?'neutral':s.players[owner].team===undefined?`p${owner}`:`t${s.players[owner].team}`;let grid=shared.get(key);if(!grid){grid=blockedGrid(s,owner);shared.set(key,grid);}return grid;});navigationCache.set(s,{signature,terrain:s.terrain,grids});return grids;
@@ -31,7 +33,7 @@ export function garrisonExit(s:GameState,b:Entity,grid=blockedGrid(s,b.owner)):P
 export function blockedGrid(s:GameState,owner:number):Uint8Array{
  const grid=new Uint8Array(s.size*s.size);
  for(let i=0;i<s.terrain.length;i++)if(isBlockedTerrain(s.terrain[i]))grid[i]=1;
- for(const e of Object.values(s.entities))if(e.kind==='building'&&e.type!=='farm'&&!(e.type==='gate'&&allied(s,e.owner,owner))){
+ for(const e of actors(s))if(e.kind==='building'&&e.type!=='farm'&&!(e.type==='gate'&&allied(s,e.owner,owner))){
   const n=buildingSize(e);for(let y=Math.floor(e.y);y<e.y+n;y++)for(let x=Math.floor(e.x);x<e.x+n;x++)if(x>=0&&y>=0&&x<s.size&&y<s.size)grid[y*s.size+x]=1;
  }return grid;
 }
@@ -42,7 +44,7 @@ export function approach(s:GameState,from:Position,target:Entity,grid:Uint8Array
  points.sort((a,b)=>distance(a,from)-distance(b,from));return points[0]??{x:target.x-1,y:target.y+1};
 }
 export function canPlace(s:GameState,type:keyof typeof BUILDINGS,p:Position):boolean{
- const n=BUILDINGS[type].size;if(!footprintInMap(s.size,p.x,p.y,n)||!canBuildOnTerrain(s.terrain,s.size,p.x,p.y,n,s.elevation))return false;
+ const n=BUILDINGS[type].size;if(!footprintInMap(s.size,p.x,p.y,n)||!buildableSite(type,s.terrain,s.size,p.x,p.y,n,s.elevation))return false;
  return !Object.values(s.entities).some(e=>e.kind==='building'&&p.x<e.x+buildingSize(e)&&p.x+n>e.x&&p.y<e.y+buildingSize(e)&&p.y+n>e.y||e.kind==='resource'&&e.amount>0&&e.x>=p.x&&e.x<p.x+n&&e.y>=p.y&&e.y<p.y+n);
 }
 export function pathfind(s:GameState,start:Position,goal:Position,owner:number,grid=blockedGrid(s,owner),allowPartial=false):Position[]{
@@ -73,6 +75,7 @@ export function travel(s:GameState,e:Entity,goal:Position,dt:number,grid:Uint8Ar
   if(!bounds(s,goal))return false;const d=distance(e,goal),speed=unitStats(e.type as keyof typeof UNITS,s.players[e.owner]).speed*environmentFor(s).movement*dt;
   e.path=[];e.pathGoal={...goal};if(d<=Math.max(.35,speed)){e.x=goal.x;e.y=goal.y;return true;}e.x+=(goal.x-e.x)*speed/d;e.y+=(goal.y-e.y)*speed/d;return false;
  }
+ if(naval(e))grid=waterOf(s.terrain,s.size).grid;
  if(distance(e,goal)<.35){e.path=[];return true;}
  const changed=!e.pathGoal||distance(e.pathGoal,goal)>1;
  if(!changed&&!e.path.length&&s.tick<(e.nextPathTick??0))return false;

@@ -46,7 +46,7 @@ export class LankaModels {
  private async prepare(){
   await this.native.load();if((this.status as string)==='disposed')return;
   if(this.native.status!=='ready'){this.status='failed';this.error=this.native.error;return;}
-  for(const faction of LANKA_FACTIONS)for(const type of TYPES)for(let owner=0;owner<COLORS.length;owner++)for(let variant=0;variant<3;variant++){
+  for(const faction of LANKA_FACTIONS){await new Promise(done=>setTimeout(done,0));if((this.status as string)==='disposed')return;for(const type of TYPES)for(let owner=0;owner<COLORS.length;owner++)for(let variant=0;variant<3;variant++){
    const source=this.source(type),e={kind:'unit',type:source,id:variant,owner} as Entity;
    const scale=type==='champion'?(faction==='ravana'?1.85:1.12):1;
    const equipment=this.original.get(`${faction}:${type}:${variant}`,owner,()=>this.equipment(faction,type,variant));
@@ -62,7 +62,7 @@ export class LankaModels {
     }
     this.frames.set(this.key(faction,type,owner,variant,action,phase),parts.length?[...parts,...overlay]:overlay);
    }
-  }
+  }}
   this.status='ready';
  }
  private source(type:string){return type==='champion'?'swordsman':type==='musketeer'||type==='rifleman'?'archer':type;}

@@ -1,6 +1,6 @@
 import type {Entity,Snapshot} from '../sim/types';
 import {BUILDINGS} from '../sim/definitions';
-import {footprintInMap,TERRAIN} from '../sim/terrain';
+import {footprintInMap,isGroundTerrain,TERRAIN} from '../sim/terrain';
 import type {LandscapeFields} from './landscape-surface';
 export interface TerrainRegion {x0:number;y0:number;x1:number;y1:number}
 /** A one-tile halo covers every shoreline/soil neighbor affected by fog changes. */
@@ -41,7 +41,7 @@ export function settlementSurfaceMask(size:number,entities:Entity[],detail=4):Ui
 export function terrainPixels(s:Pick<Snapshot,'size'|'terrain'|'fog'>,data:Uint8Array=new Uint8Array(s.size*s.size*4)):Uint8Array {
  for(let i=0;i<s.fog.length;i++){
   const f=s.fog[i],x=i%s.size,y=Math.floor(i/s.size),variant=(x*7+y*13)%4,dim=f===1?.42:1;
-  const t=s.terrain[i],color=f===0?[22,37,30]:t===TERRAIN.water?[36,100,117]:t===TERRAIN.ford?[85,125,128]:t===TERRAIN.bridge?[157,146,121]:t===1?[143,133,94]:[91+variant*4,119+variant*3,74+variant*3];
+  const t=s.terrain[i],color=f===0?[22,37,30]:t===TERRAIN.water?[36,100,117]:t===TERRAIN.ford?[85,125,128]:t===TERRAIN.bridge?[157,146,121]:t===1?[143,133,94]:t===TERRAIN.sand?[214,194,148]:t>=TERRAIN.road?[165,154,128]:[91+variant*4,119+variant*3,74+variant*3];
   const dest=((s.size-1-y)*s.size+x)*4;
   for(let c=0;c<3;c++)data[dest+c]=color[c]*dim;data[dest+3]=255;
  }
@@ -55,7 +55,7 @@ export function terrainSurfacePixels(s:Pick<Snapshot,'size'|'terrain'|'fog'>,dat
  // Neighbor and visibility relationships belong to tiles, not texture pixels.
  // Precompute once, rather than repeating these scans for all 16 subpixels.
  for(let ty=y0;ty<y1;ty++)for(let tx=x0;tx<x1;tx++){
-  const i=ty*s.size+tx;if(!s.fog[i]||s.terrain[i]>=TERRAIN.water)continue;
+  const i=ty*s.size+tx;if(!s.fog[i]||!isGroundTerrain(s.terrain[i]))continue;
   for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
    const nx=tx+dx,ny=ty+dy,index=ny*s.size+nx;if(nx<0||ny<0||nx>=s.size||ny>=s.size||!s.fog[index])continue;
    soil[i]+=s.terrain[index]===1?1:0;samples[i]++;
@@ -63,7 +63,7 @@ export function terrainSurfacePixels(s:Pick<Snapshot,'size'|'terrain'|'fog'>,dat
   }
  }
  const grass=[111,127,70],earth=[164,141,103],sand=[168,154,117];
- const meadow=[143,153,83],lush=[91,132,68],forestFloor=[103,111,67],dry=[178,156,111],shore=[203,186,142],stone=[164,156,135];
+ const meadow=[143,153,83],lush=[91,132,68],forestFloor=[103,111,67],dry=[178,156,111],shore=[203,186,142],beach=[226,206,158],stone=[164,156,135];
  for(let y=y0*detail;y<y1*detail;y++)for(let x=x0*detail;x<x1*detail;x++){
   const tx=Math.floor(x/detail),ty=Math.floor(y/detail),i=ty*s.size+tx,f=s.fog[i],dest=((width-1-y)*width+x)*4;
   if(!f){data[dest]=22;data[dest+1]=37;data[dest+2]=30;data[dest+3]=255;continue;}
@@ -74,6 +74,7 @@ export function terrainSurfacePixels(s:Pick<Snapshot,'size'|'terrain'|'fog'>,dat
    const base=t===TERRAIN.water?[36,100,117]:t===TERRAIN.ford?[85,125,128]:[157,146,121];
    for(let c=0;c<3;c++)data[dest+c]=(base[c]+(noise-.5)*10)*dim;data[dest+3]=255;continue;
   }
+  const sandy=t===TERRAIN.sand?.92:0;
   const yard=(settlement?.[y*width+x]??0)/255,blend=Math.max(yard*.94,Math.max(0,.09+.65*soil[i]/Math.max(1,samples[i])+.13*wide));
   // Sand follows only known water; an unseen river cannot alter a visible bank.
   let bank=0;const wx=(x+.5)/detail,wy=(y+.5)/detail;
@@ -86,7 +87,7 @@ export function terrainSurfacePixels(s:Pick<Snapshot,'size'|'terrain'|'fog'>,dat
    for(let c=0;c<3;c++){
     let land=meadow[c]*(1-moisture)+lush[c]*moisture;land=land*(1-soilMix)+dry[c]*soilMix;
     const bed=litter*(1-yard)*.62;land=land*(1-bed)+forestFloor[c]*bed;land=land*(1-gravel*.55)+stone[c]*gravel*.55;
-    land=land*(1-bank*.9)+shore[c]*bank*.9;land=land*(1-paving*.94)+stone[c]*paving*.94;
+    land=land*(1-bank*.9)+shore[c]*bank*.9;land=land*(1-sandy)+beach[c]*sandy;land=land*(1-paving*.94)+stone[c]*paving*.94;
     data[dest+c]=Math.max(0,(land+(noise-.5)*16+wide*3)*dim);
    }
   }else for(let c=0;c<3;c++){const land=grass[c]*(1-blend)+earth[c]*blend;data[dest+c]=Math.max(0,(land*(1-bank*.85)+sand[c]*bank*.85+(noise-.5)*20)*dim);}

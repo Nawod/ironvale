@@ -28,6 +28,7 @@ test('move and remove an owned building with preserved health and a removal conf
 test('night zombies render and daylight zombies retreat without attacking',async({page},info)=>{
  test.setTimeout(120000);const state=createGame({opponents:1,difficulty:'easy',seed:42,zombies:true});state.players.forEach(p=>p.controller='human');state.tick=19200;state.zombieNight=0;
  for(const e of Object.values(state.entities))if(e.kind==='resource'&&Math.hypot(e.x-24,e.y-24)<3)delete state.entities[e.id];
+ for(const e of Object.values(state.entities))if(e.type==='scout')delete state.entities[e.id];
  const zombie=spawn(state,'unit','zombie',-2,{x:24,y:24});zombie.home={x:40,y:40};
  await load(page,state);await openRealmStatus(page);await expect(page.getByTestId('zombie-phase')).toHaveText('Mara attack');await page.screenshot({path:`test-results/${info.project.name}-zombie-night.png`});
  const night=await saved(page);expect(night.config.zombies).toBe(true);expect(night.entities[zombie.id]?.order.kind).toBe('attack');

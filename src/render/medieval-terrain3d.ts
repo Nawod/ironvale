@@ -30,6 +30,7 @@ export class MedievalTerrain {
    shader.fragmentShader='varying vec3 terrainWorld;\nvarying vec3 terrainNormal;\nuniform sampler2D terrainGrass;\nuniform sampler2D terrainDirt;\nuniform sampler2D terrainCliff;\nuniform float terrainPhotos;\n'+shader.fragmentShader;
    shader.fragmentShader=shader.fragmentShader.replace('void main() {','uniform sampler2D medievalGrain;\nuniform sampler2D medievalFog;\nuniform sampler2D medievalSurface;\nuniform float medievalSize;\nvoid main() {');
    shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+    vec3 groundBase = diffuseColor.rgb;
     vec2 groundUv = vMapUv * medievalSize;
     float landKnown = step(0.01, texture2D(medievalFog, vMapUv).r);
     vec3 groundPhoto = texture2D(medievalGrain, groundUv * 0.52).rgb;
@@ -55,11 +56,13 @@ export class MedievalTerrain {
     vec3 cliff = (texture2D(terrainCliff,terrainWorld.zy*.25).rgb*normalWeight.x + texture2D(terrainCliff,terrainWorld.xy*.25).rgb*normalWeight.z + texture2D(terrainCliff,terrainWorld.xz*.25).rgb*normalWeight.y) / max(.01,normalWeight.x+normalWeight.y+normalWeight.z);
     float rocky = max(smoothstep(1.7,3.0,terrainWorld.y),smoothstep(.15,.6,1.0-normalWeight.y));
     float surfaceDim = texture2D(medievalFog,vMapUv).g;
-    vec3 naturalPhoto = mix(meadowPhoto,cliff,rocky) * surfaceDim;
+    float sandy = smoothstep(.5,.72,groundBase.r/max(.2,surfaceDim)) * smoothstep(.1,.24,(groundBase.r-groundBase.b)/max(.2,surfaceDim)) * (1.0-rocky);
+    vec3 beach = vec3(.70,.55,.34) * (.8 + dot(dirt,vec3(.5)) * .7);
+    vec3 naturalPhoto = mix(mix(meadowPhoto,cliff,rocky),beach,sandy*.9) * surfaceDim;
     diffuseColor.rgb = mix(diffuseColor.rgb,naturalPhoto,terrainPhotos*landKnown*(1.0-paving)*.82);
    `);
   };
-  this.material.customProgramCacheKey=()=> 'ironvale-medieval-ground-relief-v3';
+  this.material.customProgramCacheKey=()=> 'ironvale-medieval-ground-relief-v4';
  }
  updateFog(s:Pick<Snapshot,'size'|'fog'>):void{
   const bytes=this.fog.image.data as Uint8Array;

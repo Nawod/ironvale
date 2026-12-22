@@ -97,6 +97,7 @@ it('keeps every special unit on the declared faction roster and charges its full
 it('makes AI choose unlocked faction troops and pay the same authoritative costs',()=>{
  const s=game('british');rich(s);s.players[0].controller='ai';s.players[1].controller='human';for(const e of Object.values(s.entities))if(e.type==='villager')delete s.entities[e.id];s.players[0].resources={food:100000,wood:100000,stone:100000,gold:100000};
  const workshop=spawn(s,'building','workshop',0,{x:30,y:30}),range=spawn(s,'building','range',0,{x:35,y:30}),chosen=new Set<string>();
+ s.tick=24000;
  for(let turn=0;turn<24;turn++){
   workshop.queue=[];range.queue=[];s.players[0].ai.nextThink=s.tick;const before={...s.players[0].resources},existing=new Set(Object.values(s.entities).flatMap(e=>e.queue));updateAI(s);
   const queued=Object.values(s.entities).flatMap(e=>e.queue).filter(q=>!existing.has(q));

@@ -3,6 +3,7 @@ import {TRIBES} from '../sim/factions';
 import type {Cue,CueState} from '../tribal-audio';
 import type {Stride} from './tribal-motion';
 import {Matrix4,type Object3D} from 'three';
+import {eliteProp} from './elite-kit';
 
 export const styles={
  yakka:{pace:1.52,lean:.105,turn:-.12,reach:.24,tempo:6,color:0x2afedb},
@@ -14,7 +15,8 @@ export const styles={
 };
 const weapons={
  spearman:'spear',swordsman:'sword',archer:'bow',pikeman:'pike',champion:'sword',
- scout:'hook',cavalry:'sword',heavyCavalry:'lance',crossbowman:'crossbow',warElephant:'tusk'
+ scout:'hook',cavalry:'sword',heavyCavalry:'lance',crossbowman:'crossbow',warElephant:'tusk',
+ maskDancer:'hook',chakraThrower:'sword',coilGuard:'pike',thornStalker:'sword',boulderHurler:'maul',angampora:'sword'
 } as const;
 export function soldierWeapon(type:Entity['type'],tribe:TribeId){
  if(!Object.hasOwn(weapons,type))return;
@@ -27,7 +29,7 @@ const smooth=(n:number)=>{const x=Math.max(0,Math.min(1,n));return x*x*(3-2*x);}
 export function soldierPose(e:Entity,tribe:TribeId,weapon:Weapon,player:Player,tick:number,state:Stride){
  const style=styles[tribe],age=e.attackFx?tick-e.attackFx.tick:-1;
  const mounted=e.type==='scout'||e.type==='cavalry'||e.type==='heavyCavalry';
- const ranged=weapon==='bow'||weapon==='crossbow',gift=(player.giftUntil??0)>tick;
+ const prop=eliteProp(e.type),ranged=weapon==='bow'||weapon==='crossbow'||!!prop?.thrown,gift=(player.giftUntil??0)>tick;
  const signature=e.type===TRIBES[tribe].weapon;
  const magic=gift||signature&&player.weapons>0;
  const rapid=gift&&tribe==='deva'&&weapon==='bow';
@@ -37,10 +39,10 @@ export function soldierPose(e:Entity,tribe:TribeId,weapon:Weapon,player:Player,t
  const cycle=(state.travel??0)/stride+e.id*.173;
  const gait=cycle*Math.PI*2;
  const attacking=age>=0&&age<duration;
- const contact=ranged||mounted||weapon==='tusk'?.5:.625;
+ const contact=ranged&&!prop||mounted||weapon==='tusk'?.5:.625;
  const recovery=smooth((age-impact)/(duration-impact)),swing=smooth(age/impact);
  const phase=attacking?(age<impact?contact*age/impact:contact+(.996-contact)*(age-impact)/(duration-impact)):cycle%1;
- return {weapon,tribe,style,stamp:e.attackFx?.tick,age,ranged,mounted,magic,impact,duration,cycle,gait,attacking,phase,
+ return {weapon,prop:prop?.prop,tribe,style,stamp:e.attackFx?.tick,age,ranged,mounted,magic,impact,duration,cycle,gait,attacking,phase,
   walk:attacking?0:state.stride??0,hit:swing*(1-recovery),wind:smooth(age/(impact*.6))*(1-smooth((age-impact*.6)/(impact*.4))),recovery};
 }
 export type SoldierPose=ReturnType<typeof soldierPose>;
